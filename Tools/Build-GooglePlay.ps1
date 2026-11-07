@@ -2,7 +2,7 @@ param(
     [switch]$InitializeSigning,
     [switch]$SkipDependencyReport,
     [string]$SigningDirectory = (Join-Path $env:LOCALAPPDATA 'SiwakenjaSigning'),
-    [string]$KeytoolPath = 'C:\Program Files\Unity\Hub\Editor\6000.3.10f1\Editor\Data\PlaybackEngines\AndroidPlayer\OpenJDK\bin\keytool.exe'
+    [string]$KeytoolPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,6 +17,10 @@ try {
     if ($InitializeSigning) {
         if ((Test-Path -LiteralPath $keystorePath) -or (Test-Path -LiteralPath $passwordPath)) {
             throw 'Signing material already exists. Run without -InitializeSigning to reuse it; existing files are never overwritten.'
+        }
+        if (!$KeytoolPath) {
+            $androidPlayer = & "$PSScriptRoot/Get-UnityAndroidPlayerPath.ps1"
+            $KeytoolPath = Join-Path $androidPlayer 'OpenJDK/bin/keytool.exe'
         }
         if (!(Test-Path -LiteralPath $KeytoolPath)) { throw 'Unity Android keytool was not found.' }
         New-Item -ItemType Directory -Force -Path $SigningDirectory | Out-Null

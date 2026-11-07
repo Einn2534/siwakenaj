@@ -24,9 +24,20 @@ public class TitleController : MonoBehaviour
 
     private StageDatabase _stageDatabase;
 
-    private void OnEnable() => AdRemovalEntitlement.Changed += RefreshAdRemovalEntry;
+    private void OnEnable()
+    {
+        AdRemovalEntitlement.Changed += RefreshAdRemovalEntry;
+        RemoteAdPolicy.Changed += OnAdPolicyChanged;
+        OnAdPolicyChanged();
+    }
 
-    private void OnDisable() => AdRemovalEntitlement.Changed -= RefreshAdRemovalEntry;
+    private void OnDisable()
+    {
+        AdRemovalEntitlement.Changed -= RefreshAdRemovalEntry;
+        RemoteAdPolicy.Changed -= OnAdPolicyChanged;
+    }
+
+    private void OnAdPolicyChanged() => RefreshAdRemovalEntry(AdRemovalEntitlement.IsOwned);
 
     private void Start()
     {
@@ -204,7 +215,7 @@ public class TitleController : MonoBehaviour
 
     public void OnAdRemovalPressed()
     {
-        if (_settingsPanel == null) return;
+        if (!RemoteAdPolicy.Enabled || _settingsPanel == null) return;
         SetPanelActive(_settingsPanel, true);
         AdRemovalPurchasePanel.Install(_settingsPanel.transform);
         _settingsPanel.GetComponent<AdRemovalPurchasePanel>().OpenFromTitle(OnSettingsClose);
@@ -213,6 +224,7 @@ public class TitleController : MonoBehaviour
     private void RefreshAdRemovalEntry(bool owned)
     {
         if (_adRemovalButton == null) return;
+        _adRemovalButton.gameObject.SetActive(RemoteAdPolicy.Enabled);
         TMP_Text label = _adRemovalButton.transform.Find("Label")?.GetComponent<TMP_Text>();
         TMP_Text detail = _adRemovalButton.transform.Find("Detail")?.GetComponent<TMP_Text>();
         if (label != null) label.text = owned ? "広告削除済み" : "広告を削除";

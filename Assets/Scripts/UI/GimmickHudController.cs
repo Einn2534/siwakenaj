@@ -11,7 +11,6 @@ public sealed class GimmickHudController : MonoBehaviour
     private const float RepairButtonBottomOffset = 406f;
 
     private static readonly Color InkColor = new(43f / 255f, 37f / 255f, 48f / 255f, 1f);
-    private static readonly Color PaperColor = new(1f, 247f / 255f, 222f / 255f, 0.96f);
     private static readonly Color RepairColor = new(235f / 255f, 87f / 255f, 71f / 255f, 1f);
     private static readonly Color ComboColor = new(76f / 255f, 182f / 255f, 214f / 255f, 0.96f);
     private static readonly Color FeverColor = new(1f, 197f / 255f, 66f / 255f, 1f);
@@ -20,14 +19,11 @@ public sealed class GimmickHudController : MonoBehaviour
     private UnityEngine.UI.Button _repairButton;
     private RepairButtonPointerDownForwarder _repairForwarder;
     private RectTransform _comboRoot;
-    private UnityEngine.UI.Image _comboPanelImage;
-    private UnityEngine.UI.Image _comboFillImage;
-    private TMP_Text _comboText;
+    private RhythmComboHudView _comboView;
     private RectTransform _messageRoot;
     private UnityEngine.UI.Image _messageImage;
     private TMP_Text _messageText;
     private Coroutine _messageRoutine;
-    private int _feverThreshold;
     private bool _isGameplayActive;
     private bool _activeCarRequiresRepair;
     private CarVisualDatabase _theme;
@@ -52,7 +48,7 @@ public sealed class GimmickHudController : MonoBehaviour
         StageDefinition safeStage = stageDefinition ?? StageDefinition.CreateFallback(1);
         _theme = safeStage.Theme;
         _repairRoot.GetComponentInChildren<TMP_Text>(true).text = $"X  {_theme.RepairAction}";
-        _feverThreshold = Mathf.Max(0, safeStage.FeverComboThreshold);
+        _comboView.Initialize(safeStage.FeverComboThreshold);
 
         bool hasRepairCars = safeStage.BrokenChance > 0f;
         _repairRoot.gameObject.SetActive(hasRepairCars);
@@ -61,7 +57,6 @@ public sealed class GimmickHudController : MonoBehaviour
         _repairForwarder.Configure(laneInputController, _repairButton);
         RefreshRepairButtonState();
 
-        _comboRoot.gameObject.SetActive(_feverThreshold > 0);
         HideMessage();
         UpdateState(null);
     }
@@ -69,6 +64,7 @@ public sealed class GimmickHudController : MonoBehaviour
     public void SetGameplayActive(bool isActive)
     {
         _isGameplayActive = isActive;
+        _comboView?.SetGameplayActive(isActive);
         RefreshRepairButtonState();
     }
 
@@ -80,21 +76,7 @@ public sealed class GimmickHudController : MonoBehaviour
 
     public void UpdateState(ScoreState state)
     {
-        if (_comboRoot == null || _feverThreshold <= 0)
-        {
-            return;
-        }
-
-        int combo = state != null ? state.ComboCount : 0;
-        bool isFever = state != null && state.IsFeverActive;
-        _comboText.text = isFever
-            ? $"FEVER  {combo} COMBO  x2"
-            : $"COMBO  {combo}/{_feverThreshold}";
-        _comboFillImage.fillAmount = isFever
-            ? 1f
-            : Mathf.Clamp01(combo / (float)Mathf.Max(1, _feverThreshold));
-        _comboFillImage.color = isFever ? FeverColor : ComboColor;
-        _comboPanelImage.color = isFever ? new Color(1f, 0.84f, 0.38f, 0.96f) : PaperColor;
+        _comboView?.SetState(state);
     }
 
     public void ShowModifierHint(CarModifier modifier)
@@ -132,6 +114,7 @@ public sealed class GimmickHudController : MonoBehaviour
 
     public void StopEffects()
     {
+        _comboView?.StopEffects();
         if (_messageRoutine != null)
         {
             StopCoroutine(_messageRoutine);
@@ -262,30 +245,15 @@ public sealed class GimmickHudController : MonoBehaviour
 
     private void BuildComboPanel(RectTransform parent)
     {
-        _comboRoot = CreatePanel("ComboPanel", parent, PaperColor, false);
-        _comboPanelImage = _comboRoot.GetComponent<UnityEngine.UI.Image>();
+        _comboRoot = CreateUiObject("ComboPanel", parent);
         SetAnchored(
             _comboRoot,
-            new Vector2(0.5f, 1f),
-            new Vector2(0.5f, 1f),
-            new Vector2(0.5f, 1f),
-            new Vector2(0f, -192f),
-            new Vector2(510f, 82f));
-        AddOutline(_comboRoot.gameObject, InkColor, new Vector2(5f, 5f));
-
-        _comboText = CreateText("ComboText", _comboRoot, "COMBO  0/8", 31f, 23f, TextAlignmentOptions.Center, InkColor);
-        SetAnchored((RectTransform)_comboText.transform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -2f), new Vector2(-30f, -8f));
-
-        RectTransform track = CreatePanel("ComboTrack", _comboRoot, new Color(0.16f, 0.14f, 0.19f, 0.28f), false);
-        SetAnchored(track, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 11f), new Vector2(-34f, 15f));
-
-        RectTransform fill = CreatePanel("ComboFill", track, ComboColor, false);
-        Stretch(fill, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        _comboFillImage = fill.GetComponent<UnityEngine.UI.Image>();
-        _comboFillImage.type = UnityEngine.UI.Image.Type.Filled;
-        _comboFillImage.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-        _comboFillImage.fillOrigin = (int)UnityEngine.UI.Image.OriginHorizontal.Left;
-        _comboFillImage.fillAmount = 0f;
+            new Vector2(1f, 0.5f),
+            new Vector2(1f, 0.5f),
+            new Vector2(0.5f, 0.5f),
+            new Vector2(-190f, -310f),
+            new Vector2(280f, 240f));
+        _comboView = _comboRoot.gameObject.AddComponent<RhythmComboHudView>();
     }
 
     private void BuildMessagePanel(RectTransform parent)

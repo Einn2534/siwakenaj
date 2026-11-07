@@ -64,7 +64,7 @@ public static class PowaUiPolishBatch
         UnityEngine.UI.Image frame = frameImage.GetComponent<UnityEngine.UI.Image>();
         if (originalFrame == null || frame == null) return;
 
-        // Draw the opaque display behind the existing bezel, with the score icons above both.
+        // Draw the translucent display behind the existing bezel, with the score icons above both.
         RectTransform screen = topZone.Find("MonitorScreen") as RectTransform;
         if (screen == null)
         {
@@ -77,7 +77,7 @@ public static class PowaUiPolishBatch
         // Overlap the opaque bezel slightly so the rounded opening has no transparent seams.
         Stretch(screen, new Vector2(0.08f, 0.15f), new Vector2(0.92f, 0.85f), Vector2.zero, Vector2.zero);
         UnityEngine.UI.Image display = screen.GetComponent<UnityEngine.UI.Image>();
-        display.color = new Color32(14, 20, 28, 255);
+        display.color = new Color32(14, 20, 28, 128);
         display.raycastTarget = false;
         screen.SetAsFirstSibling();
 

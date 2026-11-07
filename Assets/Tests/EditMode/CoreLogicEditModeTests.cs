@@ -163,6 +163,58 @@ public sealed class CoreLogicEditModeTests
         Assert.That(CoreReflection.GetProperty<bool>(state, "IsFeverActive"), Is.False);
     }
 
+    [TestCase(9, 10)]
+    [TestCase(10, 11)]
+    [TestCase(19, 11)]
+    [TestCase(20, 12)]
+    [TestCase(50, 15)]
+    [TestCase(99, 19)]
+    [TestCase(100, 20)]
+    [TestCase(150, 20)]
+    public void ScoreState_ComboBonusStartsOnMilestoneAndCapsAtDouble(int combo, int expectedPoints)
+    {
+        object state = CoreReflection.New(CoreReflection.RequiredType("ScoreState"), 0, 3);
+        object lane = CoreReflection.EnumValue(CoreReflection.RequiredType("CarType"), "LightTruck");
+        int previousScore = 0;
+        for (int i = 0; i < combo; i++)
+        {
+            previousScore = CoreReflection.GetProperty<int>(state, "CurrentScore");
+            CoreReflection.Call(state, "ApplySuccess", lane);
+        }
+        Assert.That(CoreReflection.GetProperty<int>(state, "CurrentScore") - previousScore, Is.EqualTo(expectedPoints));
+        Assert.That(CoreReflection.GetProperty<float>(state, "ComboScoreMultiplier"), Is.EqualTo(expectedPoints / 10f).Within(.001f));
+    }
+
+    [TestCase(0, 1, 11)]
+    [TestCase(0, 2, 22)]
+    [TestCase(10, 1, 22)]
+    [TestCase(10, 2, 44)]
+    public void ScoreState_ComboBonusStacksWithExpressAndFeverOnTheSameHit(int feverThreshold, int expressMultiplier, int expectedPoints)
+    {
+        object state = CoreReflection.New(CoreReflection.RequiredType("ScoreState"), 0, 3, feverThreshold);
+        object lane = CoreReflection.EnumValue(CoreReflection.RequiredType("CarType"), "CompactCar");
+        for (int i = 0; i < 9; i++) CoreReflection.Call(state, "ApplySuccess", lane);
+        Assert.That(CoreReflection.Call(state, "ApplySuccess", lane, expressMultiplier), Is.EqualTo(expectedPoints));
+        Assert.That(CoreReflection.GetProperty<int>(state, "CurrentScore"), Is.EqualTo(90 + expectedPoints));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ScoreState_MissOrReviveRemovesComboBonusAndPreservesBestCombo(bool revive)
+    {
+        object state = CoreReflection.New(CoreReflection.RequiredType("ScoreState"), 0, 3, 6);
+        object lane = CoreReflection.EnumValue(CoreReflection.RequiredType("CarType"), "SportsCar");
+        for (int i = 0; i < 10; i++) CoreReflection.Call(state, "ApplySuccess", lane);
+        int previousScore = CoreReflection.GetProperty<int>(state, "CurrentScore");
+        CoreReflection.Call(state, revive ? "ReviveFromContinue" : "ApplyMiss");
+        Assert.That(CoreReflection.GetProperty<float>(state, "ComboScoreMultiplier"), Is.EqualTo(1f));
+        Assert.That(CoreReflection.GetProperty<int>(state, "CurrentScore"), Is.EqualTo(previousScore - (revive ? 0 : 5)));
+        Assert.That(CoreReflection.Call(state, "ApplySuccess", lane), Is.EqualTo(10));
+        Assert.That(CoreReflection.GetProperty<int>(state, "ComboCount"), Is.EqualTo(1));
+        Assert.That(CoreReflection.GetProperty<int>(state, "MaxComboCount"), Is.EqualTo(10));
+        Assert.That(CoreReflection.GetProperty<int>(state, "TotalCorrectCount"), Is.EqualTo(11));
+    }
+
     [Test]
     public void CarModifierRules_DefineExpressCoveredAndBrokenBehavior()
     {

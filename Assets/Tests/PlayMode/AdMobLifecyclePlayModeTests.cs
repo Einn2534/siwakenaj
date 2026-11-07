@@ -26,6 +26,35 @@ public class AdMobLifecyclePlayModeTests
         UnityEngine.PlayerPrefs.Save();
     }
 
+    [TestCase("off")]
+    [TestCase(null)]
+    [TestCase("unexpected")]
+    public void PausedOrUnavailablePolicyGrantsReviveWithoutGrantingPurchase(string response)
+    {
+        Type policy = Type.GetType("RemoteAdPolicy, Assembly-CSharp", true);
+        MethodInfo apply = policy.GetMethod("ApplyResponse", BindingFlags.Static | BindingFlags.NonPublic);
+        var enabled = policy.GetProperty("Enabled");
+        bool previous = (bool)enabled.GetValue(null);
+        try
+        {
+            apply.Invoke(null, new object[] { "on" });
+            Assert.That(enabled.GetValue(null), Is.True);
+            apply.Invoke(null, new object[] { response });
+            Assert.That(enabled.GetValue(null), Is.False);
+            Type managerType = Type.GetType("AdMobManager, Assembly-CSharp", true);
+            object manager = managerType.GetProperty("Instance").GetValue(null);
+            bool revived = false;
+            managerType.GetMethod("ShowRewardedThenContinue").Invoke(manager, new object[] { (Action<bool>)(ok => revived = ok) });
+            Assert.That(revived, Is.True);
+            Assert.That(managerType.GetMethod("IsRewardedReady").Invoke(manager, null), Is.False);
+            Assert.That(UnityEngine.PlayerPrefs.HasKey(AdRemovalKey), Is.False);
+        }
+        finally
+        {
+            apply.Invoke(null, new object[] { previous ? "on" : "off" });
+        }
+    }
+
     [UnityTest]
     public IEnumerator CallbacksRunBeforeSdkInitialization_AndUnavailableAdsDoNotBlock()
     {

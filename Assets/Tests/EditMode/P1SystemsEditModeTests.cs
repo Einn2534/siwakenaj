@@ -430,8 +430,8 @@ public sealed class P1SystemsEditModeTests
         Assert.That(CoreReflection.CallStatic(starUtility, "CalculateForResult", NewResult("Stage", 4, true, 150, 1, 7, 6, 5, 18f, 12, 18, "Survival", string.Empty, 0u, 0), timeStage), Is.EqualTo(3));
 
         ScriptableObject database = Resources.Load<ScriptableObject>("StageDatabase");
-        AssertScoreMasteryCanReachThreeStars(database, starUtility, 3, 17, 190);
-        AssertScoreMasteryCanReachThreeStars(database, starUtility, 10, 29, 310);
+        AssertScoreMasteryCanReachThreeStars(database, starUtility, 3, 17, 200);
+        AssertScoreMasteryCanReachThreeStars(database, starUtility, 10, 27, 320);
 
         string[] intKeys = { "BestScore_Stage15", "StarRating_Stage15", "StageClear_15" };
         Dictionary<string, (bool, int)> originalInts = BackupInts(intKeys);
@@ -613,6 +613,7 @@ public sealed class P1SystemsEditModeTests
         object state = NewScoreState(stage);
         object evaluator = NewEvaluator(stage, state, "Stage");
         ApplySuccess(state, "LightTruck", normalCorrectCount);
+        Assert.That(CoreReflection.GetProperty<object>(evaluator, "Outcome").ToString(), Is.EqualTo("Playing"), "The run must not clear before the final scoring hit.");
         CoreReflection.Call(state, "ApplySuccess", EnumValue("CarType", "LightTruck"), 2);
         Assert.That(CoreReflection.GetProperty<int>(state, "CurrentScore"), Is.EqualTo(finalScore), $"stage {stageNumber}");
         Assert.That(CoreReflection.GetProperty<object>(evaluator, "Outcome").ToString(), Is.EqualTo("Cleared"), $"stage {stageNumber}");

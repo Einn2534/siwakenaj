@@ -243,7 +243,7 @@ public sealed partial class GameplayFlowPlayModeTests
         }
 
         yield return WaitForScene("Result", SceneTimeoutSeconds);
-        AssertStoredResult(isClear: true, expectedScore: 120, expectedMisses: 2);
+        AssertStoredResult(isClear: true, expectedScore: 123, expectedMisses: 2);
         yield return RetryFromResult();
     }
 
@@ -462,7 +462,7 @@ public sealed partial class GameplayFlowPlayModeTests
 
         yield return WaitForScene("Result", SceneTimeoutSeconds);
         Assert.That(PlayerPrefs.GetInt("StageClear_1", 0), Is.EqualTo(1));
-        Assert.That(PlayerPrefs.GetInt("BestScore_Stage1", 0), Is.EqualTo(120));
+        Assert.That(PlayerPrefs.GetInt("BestScore_Stage1", 0), Is.EqualTo(123));
         object resultController = FindSceneComponent("ResultController");
         yield return WaitUntil(
             () => (bool)GetField(resultController, "_areResultActionsUnlocked"),

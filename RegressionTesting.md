@@ -1,5 +1,15 @@
 # P1 regression testing
 
+## Combo score regression (2026-10-27)
+
+正解時の10/20/50/100コンボ境界、100コンボ以降の加点上限、急送・FEVERとの同時乗算、ミス・復活後の加点リセットと最大コンボ維持をEditModeで検証する。Score目標のステージ3・10は、最終入力の直前には未クリアであり、コンボ加点込みの急送車で実際に星3へ届くことも確認する。PlayModeでは実Mainの10回目が11点になり、`COMBO x1.1` が表示され、ミス後の次の成功が10点へ戻ること、最大倍率と4桁の表示が収まることを検証する。
+
+## Rhythm combo HUD regression (2026-10-24)
+
+`RhythmComboHudPlayModeTests.cs` は既存のGameplayFlow fixtureで、実Mainの仕分け入力から通常コンボの表示・再バウンド・Pause中の停止・再開・Retry初期化を検証する。ステージ14では6コンボで金色・10個の星に変わり、継続成功で6個の星を再利用し、ミスで星とゲージを消し、次の成功が1から再開することを確認する。表示単体では4桁の収まり、同一状態の再通知で演出が再発火しないこと、復活時のリセットも確認する。
+
+キャプチャは通常・FEVER開始・FEVERなし面・4桁の各状態を3画面比率で取得する。`SIWAKENJA_THEME_CAPTURE_OUTPUT=Deliverables/RhythmCombo/Captures` を設定すると既存の実シーンキャプチャも同じ場所へ出力する。撮影中だけデスクトップGame View用のレターボックスを停止し、RenderTexture全体へ描画してからカメラ設定を復元する。
+
 ## Miss boundary regression (2026-09-23)
 
 `MissBoundaryEditModeTests` は領域左から6%の境界、15%幅の接近表示、対象左端が線上ならセーフ・越えたら見逃しとなることを確認する。

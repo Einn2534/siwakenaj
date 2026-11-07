@@ -5,6 +5,7 @@ public class ScoreState
 {
     private const int ScorePerCorrect = 10;
     private const int ScorePerMiss = -5;
+    private const int ComboBonusInterval = 10;
 
     private readonly Dictionary<CarType, int> _laneCounts = new();
 
@@ -16,6 +17,8 @@ public class ScoreState
     public int ComboCount { get; private set; }
     public int MaxComboCount { get; private set; }
     public int TotalCorrectCount { get; private set; }
+    public int ComboScoreBonus => Mathf.Min(ComboCount / ComboBonusInterval, ScorePerCorrect);
+    public float ComboScoreMultiplier => (ScorePerCorrect + ComboScoreBonus) / (float)ScorePerCorrect;
     public bool IsEndless => TargetScore <= 0;
     public bool IsFeverActive => FeverComboThreshold > 0 && ComboCount >= FeverComboThreshold;
     public int FeverScoreMultiplier => IsFeverActive ? 2 : 1;
@@ -46,7 +49,7 @@ public class ScoreState
         MaxComboCount = Mathf.Max(MaxComboCount, ComboCount);
         TotalCorrectCount += 1;
         int safeScoreMultiplier = Mathf.Max(1, scoreMultiplier);
-        int earnedScore = ScorePerCorrect * safeScoreMultiplier * FeverScoreMultiplier;
+        int earnedScore = (ScorePerCorrect + ComboScoreBonus) * safeScoreMultiplier * FeverScoreMultiplier;
         CurrentScore += earnedScore;
         IncrementLane(laneType);
         return earnedScore;

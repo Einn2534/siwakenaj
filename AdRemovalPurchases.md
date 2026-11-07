@@ -100,3 +100,9 @@ Web版はGitHub Pages用リポジトリへ反映済み（コミット `bf2e49f`�
 - 公開前にはGoogle Playの実取引経路で最終確認する。Editorテストだけではストア設定・署名・テスター権限を検証できない。
 
 参照: [Unity IAPの購入処理](https://docs.unity.com/en-us/iap/purchases)、[購入の復元](https://docs.unity.com/en-us/iap/restore-purchases)。実装APIはプロジェクト内の5.0.3パッケージソースで確認する。
+
+## 広告の遠隔切り替え（Android 1.0.10 以降）
+
+[広告設定を編集](https://github.com/Einn2534/siwakenja-privacy/edit/main/ads-enabled.txt)して、半角小文字で `off`（停止）または `on`（再開）を1行だけ保存します。GitHub Pagesへの公開後は[現在の設定](https://einn2534.github.io/siwakenja-privacy/ads-enabled.txt)で値を確認できます。この設定を読むアプリすべてに適用されます。
+
+アプリは起動・復帰時とプレイ中5分ごとに取得します。起動直後、通信失敗時、または設定値が不正な場合は広告を停止します。停止中は広告削除の販売を隠し、通常の回数制限の範囲で動画なしで復活できます。購入済みの人は設定が `on` でも広告なしです。

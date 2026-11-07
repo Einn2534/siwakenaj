@@ -4,6 +4,7 @@ using GoogleMobileAds.Common;
 using GoogleMobileAds.Ump.Api;
 using UnityEngine;
 
+[RequireComponent(typeof(RemoteAdPolicy))]
 public sealed class AdMobManager : MonoBehaviour
 {
     private static AdMobManager _instance;
@@ -15,7 +16,7 @@ public sealed class AdMobManager : MonoBehaviour
     private AdRewardCompletion _rewardCompletion;
 
     public static AdMobManager Instance { get { EnsureInstance(); return _instance; } }
-    public bool PrivacyOptionsRequired => ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+    public bool PrivacyOptionsRequired => RemoteAdPolicy.Enabled && ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void EnsureInstance()
@@ -30,18 +31,18 @@ public sealed class AdMobManager : MonoBehaviour
         _instance = this;
         DontDestroyOnLoad(gameObject);
         AdRemovalEntitlement.Changed += OnAdRemovalChanged;
-        // Consent callbacks run before MobileAds.Initialize creates its executor.
-        MobileAdsEventExecutor.Initialize();
-        RequestConsent();
+        RemoteAdPolicy.Changed += RefreshPolicy;
+        RefreshPolicy();
     }
 
     private void RequestConsent()
     {
-        if (AdRemovalEntitlement.IsOwned || _consentRequested) return;
+        if (RemoteAdPolicy.AdsSuppressed || _consentRequested) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
         _consentRequested = true;
         ConsentInformation.Update(new ConsentRequestParameters(), error => OnMain(() =>
         {
+            if (RemoteAdPolicy.AdsSuppressed) { _consentRequested = false; return; }
             if (error != null) { Debug.LogWarning("AdMob consent: " + error.Message); TryInitialize(); return; }
             ConsentForm.LoadAndShowConsentFormIfRequired(formError => OnMain(() =>
             {
@@ -52,9 +53,11 @@ public sealed class AdMobManager : MonoBehaviour
 #endif
     }
 
-    private void OnAdRemovalChanged(bool owned)
+    private void OnAdRemovalChanged(bool owned) => RefreshPolicy();
+
+    private void RefreshPolicy()
     {
-        if (owned)
+        if (RemoteAdPolicy.AdsSuppressed)
         {
             // An already displayed ad must still deliver its completion callback.
             if (_showing) return;
@@ -63,21 +66,25 @@ public sealed class AdMobManager : MonoBehaviour
         }
         else
         {
+            // UMP callbacks need the executor before MobileAds.Initialize runs.
+            MobileAdsEventExecutor.Initialize();
             RequestConsent();
+#if UNITY_ANDROID && !UNITY_EDITOR
             TryInitialize();
+#endif
         }
     }
 
     private static void OnMain(Action action) => MobileAdsEventExecutor.ExecuteInUpdate(action);
     private void TryInitialize()
     {
-        if (this == null || AdRemovalEntitlement.IsOwned || !ConsentInformation.CanRequestAds()) return;
+        if (this == null || RemoteAdPolicy.AdsSuppressed || !ConsentInformation.CanRequestAds()) return;
         InitializeSdk();
     }
 
     private void InitializeSdk()
     {
-        if (AdRemovalEntitlement.IsOwned || _initializing || _initialized) return;
+        if (RemoteAdPolicy.AdsSuppressed || _initializing || _initialized) return;
         _initializing = true;
         MobileAds.SetRequestConfiguration(new RequestConfiguration
         {
@@ -115,7 +122,7 @@ public sealed class AdMobManager : MonoBehaviour
 
     private bool CanRequest()
     {
-        if (AdRemovalEntitlement.IsOwned) return false;
+        if (RemoteAdPolicy.AdsSuppressed) return false;
 #if UNITY_EDITOR
         return _initialized && !_privacyShowing;
 #else
@@ -172,7 +179,7 @@ public sealed class AdMobManager : MonoBehaviour
 
     public void ShowRewardedThenContinue(Action<bool> onComplete)
     {
-        if (AdRemovalEntitlement.IsOwned) { onComplete?.Invoke(true); return; }
+        if (RemoteAdPolicy.AdsSuppressed) { onComplete?.Invoke(true); return; }
         if (!IsRewardedReady()) { onComplete?.Invoke(false); return; }
         _showing = true;
         var completion = new AdRewardCompletion(onComplete);
@@ -183,7 +190,7 @@ public sealed class AdMobManager : MonoBehaviour
 
     public void ShowInterstitialThenContinue(Action onComplete)
     {
-        if (AdRemovalEntitlement.IsOwned) { onComplete?.Invoke(); return; }
+        if (RemoteAdPolicy.AdsSuppressed) { onComplete?.Invoke(); return; }
         if (!CanRequest() || _showing || _interstitial == null || Time.realtimeSinceStartup >= _interstitialExpiry || !_interstitial.CanShowAd())
         { onComplete?.Invoke(); return; }
         _showing = true;
@@ -217,6 +224,7 @@ public sealed class AdMobManager : MonoBehaviour
     private void OnDestroy()
     {
         if (_instance != this) return;
+        RemoteAdPolicy.Changed -= RefreshPolicy;
         AdRemovalEntitlement.Changed -= OnAdRemovalChanged;
         _interstitial?.Destroy();
         _rewarded?.Destroy();

@@ -19,6 +19,7 @@ public sealed class ContinuePromptController : MonoBehaviour
 
     private GameObject _root;
     private Button _continueButton;
+    private GameObject _adBadge;
     private Button _giveUpButton;
     private TMP_Text _scoreText;
     private TMP_Text _statusText;
@@ -42,12 +43,14 @@ public sealed class ContinuePromptController : MonoBehaviour
     {
         EventSystemInputModuleUtility.EnsureCompatibleEventSystem();
         BuildInterface();
+        RemoteAdPolicy.Changed += OnPolicyChanged;
         AdRemovalEntitlement.Changed += OnAdRemovalChanged;
         Hide();
     }
 
     private void OnDestroy()
     {
+        RemoteAdPolicy.Changed -= OnPolicyChanged;
         AdRemovalEntitlement.Changed -= OnAdRemovalChanged;
         ClearListeners();
     }
@@ -76,7 +79,9 @@ public sealed class ContinuePromptController : MonoBehaviour
         }
     }
 
-    private void OnAdRemovalChanged(bool owned)
+    private void OnAdRemovalChanged(bool owned) => OnPolicyChanged();
+
+    private void OnPolicyChanged()
     {
         if (_root != null && _root.activeSelf && _continueButton != null && _continueButton.interactable)
         {
@@ -86,10 +91,11 @@ public sealed class ContinuePromptController : MonoBehaviour
 
     private void RefreshContinueOffer()
     {
-        bool adsRemoved = AdRemovalEntitlement.IsOwned;
-        TMP_Text label = _continueButton != null ? _continueButton.GetComponentInChildren<TMP_Text>() : null;
+        bool adsRemoved = RemoteAdPolicy.AdsSuppressed;
+        _adBadge.SetActive(!adsRemoved);
+        TMP_Text label = _continueButton.GetComponentInChildren<TMP_Text>(true);
         if (label != null) label.text = adsRemoved ? "広告なしで復活" : "広告を見て復活";
-        SetStatusText(adsRemoved ? "広告削除を購入済みです。続きから再開できます" : "広告を最後まで見て、続きから再開");
+        SetStatusText(adsRemoved ? "広告なしで、続きから再開できます" : "広告を最後まで見て、続きから再開");
     }
 
     public void Hide()
@@ -198,6 +204,7 @@ public sealed class ContinuePromptController : MonoBehaviour
         rewardLabel.rectTransform.offsetMax = new Vector2(-32f, -16f);
 
         RectTransform adBadge = CreateDecoration("AdBadge", _continueButton.transform, paper, new Color(0.40f, 0.26f, 0.36f, 1f));
+        _adBadge = adBadge.gameObject;
         SetAnchored(adBadge, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(91f, 2f), new Vector2(72f, 54f));
         adBadge.GetComponent<UnityEngine.UI.Image>().pixelsPerUnitMultiplier = 3f;
         TMP_Text adLabel = CreateText("AdLabel", adBadge, "AD", 24f, 24f, FontStyles.Bold, PaperColor, TextAlignmentOptions.Center);

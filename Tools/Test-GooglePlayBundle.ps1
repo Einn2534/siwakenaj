@@ -1,10 +1,13 @@
 param([Parameter(Mandatory)][string]$Path)
 $ErrorActionPreference = 'Stop'
 $bundlePath = (Resolve-Path -LiteralPath $Path).Path
-$javaTools = 'C:/Program Files/Unity/Hub/Editor/6000.3.10f1/Editor/Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin'
+$androidPlayer = & "$PSScriptRoot/Get-UnityAndroidPlayerPath.ps1"
+$javaTools = Join-Path $androidPlayer 'OpenJDK/bin'
 & "$javaTools/jarsigner.exe" '-J-Duser.language=en' -verify $bundlePath
 if ($LASTEXITCODE -ne 0) { throw 'Bundle signature verification failed.' }
-$bundletool = "$javaTools/../../Tools/bundletool-all-1.17.2.jar"
+$bundletools = @(Get-ChildItem (Join-Path $androidPlayer 'Tools') -Filter 'bundletool-all-*.jar')
+if ($bundletools.Count -ne 1) { throw 'Expected the Unity Android module to contain one bundletool JAR.' }
+$bundletool = $bundletools[0].FullName
 $manifestText = (& "$javaTools/java.exe" -jar $bundletool dump manifest --bundle=$bundlePath --module=base) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'Manifest extraction failed.' }
 [xml]$manifest = $manifestText

@@ -9,7 +9,7 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
     private static readonly Color Ink = new(0.24f, 0.14f, 0.12f);
     private TMP_FontAsset _font;
     private AdRemovalPurchaseService _service;
-    private GameObject _sheet;
+    private GameObject _sheet, _entry;
     private UnityEngine.UI.ScrollRect _scroll;
     private PurchaseLegalPanel _legal;
     private TMP_Text _entryLabel, _message, _price, _buyLabel, _closeLabel;
@@ -23,6 +23,7 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
         panel._font = Resources.Load<TMP_FontAsset>("Fonts/NotoSansCJKjp-Regular SDF")
             ?? settings.GetComponentInChildren<TMP_Text>(true)?.font;
         RectTransform entry = Rect("AdRemovalButton", settings);
+        panel._entry = entry.gameObject;
         entry.anchorMin = new Vector2(0.08f, 0);
         entry.anchorMax = new Vector2(0.92f, 0);
         entry.pivot = new Vector2(0.5f, 0);
@@ -36,6 +37,7 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
     private void OnEnable()
     {
         _service = AdRemovalPurchaseService.Instance;
+        RemoteAdPolicy.Changed += Refresh;
         _service.Changed += Refresh;
         AdRemovalEntitlement.Changed += OnEntitlementChanged;
         Refresh();
@@ -43,6 +45,7 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
 
     private void OnDisable()
     {
+        RemoteAdPolicy.Changed -= Refresh;
         if (_service != null) _service.Changed -= Refresh;
         AdRemovalEntitlement.Changed -= OnEntitlementChanged;
         Close();
@@ -64,6 +67,7 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
 
     private void ShowSheet()
     {
+        if (!RemoteAdPolicy.Enabled) return;
         if (_sheet == null) BuildSheet();
         _closeLabel.text = _onClosed != null ? "タイトルにもどる" : "設定にもどる";
         _sheet.SetActive(true);
@@ -86,6 +90,12 @@ public sealed class AdRemovalPurchasePanel : MonoBehaviour
 
     private void Refresh()
     {
+        if (_entry != null) _entry.SetActive(RemoteAdPolicy.Enabled);
+        if (!RemoteAdPolicy.Enabled)
+        {
+            if (_sheet != null && _sheet.activeSelf) Close();
+            return;
+        }
         bool owned = AdRemovalEntitlement.IsOwned;
         if (_entryLabel != null) _entryLabel.text = owned ? "広告削除：購入済み" : "広告を削除";
         if (_service == null || _sheet == null) return;

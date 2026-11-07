@@ -38,14 +38,7 @@ public class HowToOverlayController : MonoBehaviour
         EnsureTutorialReplayButton();
         NormalizeCloseButtonArtwork();
 
-        if (!SaveService.GetHowToShown())
-        {
-            ShowOverlay();
-        }
-        else
-        {
-            SetOverlayActive(false);
-        }
+        SetOverlayActive(false);
     }
 
     private void OnDestroy()

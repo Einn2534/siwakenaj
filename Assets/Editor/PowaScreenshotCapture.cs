@@ -196,6 +196,9 @@ public static class PowaScreenshotCapture
 
         RenderTexture previousTargetTexture = camera.targetTexture;
         float previousAspect = camera.aspect;
+        Rect previousViewport = camera.rect;
+        CameraAspectLetterbox letterbox = camera.GetComponent<CameraAspectLetterbox>();
+        bool letterboxWasEnabled = letterbox != null && letterbox.enabled;
         Color previousBackgroundColor = camera.backgroundColor;
         CameraClearFlags previousClearFlags = camera.clearFlags;
         RenderTexture previousActive = RenderTexture.active;
@@ -209,6 +212,10 @@ public static class PowaScreenshotCapture
 
         try
         {
+            // OnPreCull otherwise reapplies the desktop Game View's letterbox to
+            // this portrait render texture, squeezing all UI into a narrow strip.
+            if (letterbox != null) letterbox.enabled = false;
+            camera.rect = new Rect(0f, 0f, 1f, 1f);
             camera.targetTexture = renderTexture;
             camera.aspect = (float)width / height;
             camera.clearFlags = previousClearFlags == CameraClearFlags.Nothing
@@ -249,6 +256,8 @@ public static class PowaScreenshotCapture
         {
             camera.targetTexture = previousTargetTexture;
             camera.aspect = previousAspect;
+            camera.rect = previousViewport;
+            if (letterbox != null) letterbox.enabled = letterboxWasEnabled;
             camera.clearFlags = previousClearFlags;
             camera.backgroundColor = previousBackgroundColor;
             RenderTexture.active = previousActive;

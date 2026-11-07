@@ -86,10 +86,10 @@ public sealed partial class GameplayFlowPlayModeTests
         Assert.That(GetBool(flow, "IsPlaying"), Is.False);
         PointerDown(input, "SportsCar"); Invoke(flow, "FinishStage"); Invoke(flow, "FinalizeGameOver");
         yield return null;
-        AssertScore(score, 120, 0);
+        AssertScore(score, 123, 0);
         Assert.That(ResultEventCount() - before, Is.EqualTo(1));
         yield return WaitForScene("Result", 3f);
-        AssertStoredResult(true, 120, 0);
+        AssertStoredResult(true, 123, 0);
         Assert.That(ResultEventCount() - before, Is.EqualTo(1));
         yield return RetryFromResult();
         Assert.That(((Component)FindSceneComponent("PlayerAnimationController")).GetComponent<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Win"), Is.False);

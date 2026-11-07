@@ -10,6 +10,7 @@ public static class InterstitialGate
 
     public static void RecordCompletedRun()
     {
+        if (!RemoteAdPolicy.Enabled) return;
         // Give the first advertisement the same cooldown as later ones.
         if (!TryReadCooldownStart(out _))
         {
@@ -21,7 +22,7 @@ public static class InterstitialGate
 
     public static bool CanShow(GameMode mode, DateTime utcNow)
     {
-        if (AdRemovalEntitlement.IsOwned || mode != GameMode.Stage)
+        if (RemoteAdPolicy.AdsSuppressed || mode != GameMode.Stage)
         {
             return false;
         }

@@ -740,7 +740,7 @@ public class GameFlowController : MonoBehaviour
             return;
         }
 
-        if (AdRemovalEntitlement.IsOwned)
+        if (RemoteAdPolicy.AdsSuppressed)
         {
             OnRewardedContinueCompleted(true);
             return;

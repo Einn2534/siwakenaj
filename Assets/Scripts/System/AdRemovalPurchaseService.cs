@@ -28,7 +28,7 @@ public sealed class AdRemovalPurchaseService : MonoBehaviour
         || State == AdRemovalStoreState.FetchingPurchases || State == AdRemovalStoreState.Purchasing
         || State == AdRemovalStoreState.Restoring;
     public bool CanPurchase => State == AdRemovalStoreState.Ready && !IsBusy && !_deferred
-        && !AdRemovalEntitlement.IsOwned && _product != null && _product.availableToPurchase
+        && !RemoteAdPolicy.AdsSuppressed && _product != null && _product.availableToPurchase
         && !string.IsNullOrWhiteSpace(LocalizedPrice);
     public bool CanRestore => _connected && _product != null && !IsBusy;
     public event Action Changed;
