@@ -1033,7 +1033,8 @@ public class ResultController : MonoBehaviour
         }
 
         _resultPresentationCoroutine = null;
-        if (!isClear || !InterstitialGate.CanShow(_resultGameMode, DateTime.UtcNow))
+        // Cleared and failed campaign results share the same advertisement limits.
+        if (!InterstitialGate.CanShow(_resultGameMode, DateTime.UtcNow))
         {
             UnlockResultActions();
             yield break;

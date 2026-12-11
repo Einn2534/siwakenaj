@@ -513,7 +513,7 @@ public sealed class P1SystemsEditModeTests
     }
 
     [Test]
-    public void InterstitialGate_RequiresThreeMinutesAndTwoClearsAndOnlyAllowsCampaign()
+    public void InterstitialGate_RequiresThreeMinutesAndTwoFinishedRunsAndOnlyAllowsCampaign()
     {
         string[] keys = { "Interstitial_CompletedSinceLast", "IAP_Editor_RemoveAds_v1" };
         Dictionary<string, (bool, int)> originalInts = BackupInts(keys);
@@ -546,7 +546,7 @@ public sealed class P1SystemsEditModeTests
     }
 
     [Test]
-    public void InterstitialGate_FirstTwoFastClearsHaveGraceAndShowingResetsBothLimits()
+    public void InterstitialGate_FirstTwoFastRunsHaveGraceAndShowingResetsBothLimits()
     {
         string[] keys = { "Interstitial_CompletedSinceLast", "IAP_Editor_RemoveAds_v1" };
         Dictionary<string, (bool, int)> originalInts = BackupInts(keys);
@@ -560,19 +560,51 @@ public sealed class P1SystemsEditModeTests
             PlayerPrefs.SetInt("IAP_Editor_RemoveAds_v1", 0);
             PlayerPrefs.SetInt("Interstitial_CompletedSinceLast", 0);
             PlayerPrefs.DeleteKey(ticksKey);
-            for (int i = 0; i < 2; i++) CoreReflection.CallStatic(gate, "RecordCompletedRun");
+            for (int i = 0; i < 2; i++) CoreReflection.CallStatic(gate, "RecordFinishedRun", false);
             Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, DateTime.UtcNow), Is.False);
             DateTime firstClear = new(long.Parse(PlayerPrefs.GetString(ticksKey)), DateTimeKind.Utc);
             DateTime shownAt = firstClear.AddSeconds(180);
             Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, shownAt), Is.True);
             CoreReflection.CallStatic(gate, "RecordShown", shownAt);
             Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, shownAt.AddMinutes(30)), Is.False);
-            for (int i = 0; i < 2; i++) CoreReflection.CallStatic(gate, "RecordCompletedRun");
+            for (int i = 0; i < 2; i++) CoreReflection.CallStatic(gate, "RecordFinishedRun", false);
             Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, shownAt.AddSeconds(179)), Is.False);
             Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, shownAt.AddSeconds(180)), Is.True);
         }
         finally
         {
+            RestoreInts(originalInts);
+            RestoreString(ticksKey, ticksExisted, originalTicks);
+        }
+    }
+
+    [Test]
+    public void InterstitialGate_SkipsOnlyTheResultMarkedAfterARevivalAd()
+    {
+        string[] keys = { "Interstitial_CompletedSinceLast", "IAP_Editor_RemoveAds_v1" };
+        Dictionary<string, (bool, int)> originalInts = BackupInts(keys);
+        const string ticksKey = "Interstitial_LastShownUtcTicks";
+        bool ticksExisted = PlayerPrefs.HasKey(ticksKey);
+        string originalTicks = PlayerPrefs.GetString(ticksKey, string.Empty);
+        Type gate = CoreReflection.RequiredType("InterstitialGate");
+        try
+        {
+            object stage = EnumValue("GameMode", "Stage");
+            DateTime now = DateTime.UtcNow;
+            PlayerPrefs.SetInt("IAP_Editor_RemoveAds_v1", 0);
+            PlayerPrefs.SetInt("Interstitial_CompletedSinceLast", 1);
+            PlayerPrefs.SetString(ticksKey, now.AddSeconds(-600).Ticks.ToString());
+            CoreReflection.CallStatic(gate, "RecordFinishedRun", true);
+            Assert.That(PlayerPrefs.GetInt("Interstitial_CompletedSinceLast"), Is.EqualTo(2));
+            Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, now), Is.False);
+            CoreReflection.CallStatic(gate, "RecordFinishedRun", false);
+            Assert.That(PlayerPrefs.GetInt("Interstitial_CompletedSinceLast"), Is.EqualTo(3));
+            Assert.That(CoreReflection.CallStatic(gate, "CanShow", stage, now), Is.True);
+        }
+        finally
+        {
+            gate.GetField("_skipCurrentResult", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(null, false);
             RestoreInts(originalInts);
             RestoreString(ticksKey, ticksExisted, originalTicks);
         }

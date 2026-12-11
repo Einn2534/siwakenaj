@@ -50,7 +50,7 @@ public sealed partial class GameplayFlowPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator FailedResultDoesNotConsumeInterstitialEligibility()
+    public IEnumerator FailedResultCountsTowardAndShowsInterstitial()
     {
         string lastShown = DateTime.UtcNow.AddMinutes(-10).Ticks.ToString();
         PlayerPrefs.SetString("Interstitial_LastShownUtcTicks", lastShown);
@@ -73,7 +73,39 @@ public sealed partial class GameplayFlowPlayModeTests
         yield return WaitForScene("Result", SceneTimeoutSeconds);
         object result = FindSceneComponent("ResultController");
         yield return WaitUntil(() => (bool)GetField(result, "_areResultActionsUnlocked"), ResultUnlockTimeoutSeconds, "Failed result did not unlock.");
-        Assert.That(PlayerPrefs.GetInt("Interstitial_CompletedSinceLast"), Is.EqualTo(2));
+        // The failed result is eligible, so showing it resets both limits.
+        Assert.That(PlayerPrefs.GetInt("Interstitial_CompletedSinceLast"), Is.EqualTo(0));
+        Assert.That(PlayerPrefs.GetString("Interstitial_LastShownUtcTicks"), Is.Not.EqualTo(lastShown));
+    }
+
+    [UnityTest]
+    public IEnumerator FailedResultAfterRevivalAdCountsButSkipsInterstitial()
+    {
+        string lastShown = DateTime.UtcNow.AddMinutes(-10).Ticks.ToString();
+        PlayerPrefs.SetString("Interstitial_LastShownUtcTicks", lastShown);
+        PlayerPrefs.SetInt("Interstitial_CompletedSinceLast", 2);
+        yield return LoadScene("Main");
+        object flow = FindSceneComponent("GameFlowController");
+        yield return WaitUntil(() => GetBool(flow, "IsPlaying"), SceneTimeoutSeconds, "Gameplay did not start.");
+        object spawner = FindSceneComponent("CarSpawner");
+        object lane = FindSceneComponent("LaneInputController");
+        Invoke(spawner, "StopSpawning");
+        Invoke(spawner, "DespawnAllCars");
+        for (int i = 0; i < 3; i++)
+        {
+            PointerDown(lane, "LightTruck");
+            yield return SettleInput();
+        }
+        object prompt = FindSceneComponent("ContinuePromptController");
+        Assert.That(prompt, Is.Not.Null);
+        // The Editor has no rewarded ad, so mark this play as one in which the revival ad was shown.
+        flow.GetType().GetField("_hasShownContinueAd", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(flow, true);
+        ((UnityEngine.UI.Button)GetField(prompt, "_giveUpButton")).onClick.Invoke();
+        yield return WaitForScene("Result", SceneTimeoutSeconds);
+        object result = FindSceneComponent("ResultController");
+        yield return WaitUntil(() => (bool)GetField(result, "_areResultActionsUnlocked"), ResultUnlockTimeoutSeconds, "Failed result did not unlock.");
+        Assert.That(PlayerPrefs.GetInt("Interstitial_CompletedSinceLast"), Is.EqualTo(3));
         Assert.That(PlayerPrefs.GetString("Interstitial_LastShownUtcTicks"), Is.EqualTo(lastShown));
     }
 

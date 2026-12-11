@@ -42,6 +42,7 @@ public class GameFlowController : MonoBehaviour
     private GameState _stateBeforePause = GameState.Ready;
     private float _timeScaleBeforePause = 1f;
     private bool _hasUsedContinue;
+    private bool _hasShownContinueAd;
     private SpriteRenderer _readabilityOverlayRenderer;
     private static Sprite s_ReadabilityOverlaySprite;
     private bool _isFirstAttempt;
@@ -208,6 +209,7 @@ public class GameFlowController : MonoBehaviour
 
         int selectedStageNumber = StageNumberUtility.Normalize(SessionState.SelectedStageNumber);
         _hasUsedContinue = false;
+        _hasShownContinueAd = false;
         SaveService.EnsureProgressMigration(_stageDatabase);
         if (SessionState.IsEndlessMode)
         {
@@ -765,6 +767,8 @@ public class GameFlowController : MonoBehaviour
             return;
         }
 
+        // A ready ad is shown immediately, whether or not the player watches it to the end.
+        _hasShownContinueAd = AdMobManager.Instance.IsRewardedReady();
         _continuePromptController?.ShowAdWaiting();
         LocalTelemetryService.RecordRewardedContinueSelected(
             GameResultData.FromScoreState(SessionState.SelectedGameMode, _currentStageDefinition.StageNumber, false, _scoreManager?.State, _currentStageDefinition, _scoreManager?.ObjectiveEvaluator));
@@ -887,9 +891,9 @@ public class GameFlowController : MonoBehaviour
             _scoreManager?.ObjectiveEvaluator);
         SessionState.StoreResult(result);
 
-        if (result.Mode == GameMode.Stage && result.IsClear)
+        if (result.Mode == GameMode.Stage)
         {
-            InterstitialGate.RecordCompletedRun();
+            InterstitialGate.RecordFinishedRun(skipThisResult: !result.IsClear && _hasShownContinueAd);
         }
 
         LocalTelemetryService.RecordResult(result, _isFirstAttempt);

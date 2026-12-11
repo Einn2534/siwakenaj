@@ -4,12 +4,19 @@ using UnityEngine;
 public static class InterstitialGate
 {
     public const double MinimumSeconds = 180d;
-    public const int MinimumCompletedStages = 2;
+    // Cleared and failed campaign runs both count toward the next advertisement.
+    public const int MinimumFinishedRuns = 2;
     private const string LastShownUtcTicksKey = "Interstitial_LastShownUtcTicks";
     private const string CompletedSinceLastKey = "Interstitial_CompletedSinceLast";
 
-    public static void RecordCompletedRun()
+    // Set for the result that follows each finished run; not saved between launches.
+    private static bool _skipCurrentResult;
+
+    // A failed run in which the player just watched the revival advertisement still counts,
+    // but its own result does not show another advertisement.
+    public static void RecordFinishedRun(bool skipThisResult)
     {
+        _skipCurrentResult = skipThisResult;
         if (!RemoteAdPolicy.Enabled) return;
         // Give the first advertisement the same cooldown as later ones.
         if (!TryReadCooldownStart(out _))
@@ -22,13 +29,13 @@ public static class InterstitialGate
 
     public static bool CanShow(GameMode mode, DateTime utcNow)
     {
-        if (RemoteAdPolicy.AdsSuppressed || mode != GameMode.Stage)
+        if (_skipCurrentResult || RemoteAdPolicy.AdsSuppressed || mode != GameMode.Stage)
         {
             return false;
         }
 
         int completed = Mathf.Max(0, PlayerPrefs.GetInt(CompletedSinceLastKey, 0));
-        if (completed < MinimumCompletedStages || !TryReadCooldownStart(out DateTime cooldownStart))
+        if (completed < MinimumFinishedRuns || !TryReadCooldownStart(out DateTime cooldownStart))
         {
             return false;
         }
