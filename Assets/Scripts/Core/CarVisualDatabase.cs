@@ -45,11 +45,14 @@ public class CarVisualDatabase : ScriptableObject
     public string BrokenName => _brokenName;
     public string RepairAction => _repairAction;
     public bool IsVehicleTheme => _isVehicleTheme;
+    public bool IsHandSignTheme => name == "Hands";
     public Sprite StageSelectBackground => _stageSelectBackground;
     public string ExpressName => _isVehicleTheme ? "急送車" : "特急便";
     public string CoveredName => _isVehicleTheme ? "覆面車" : "ひみつ便";
     public Sprite CoveredSprite => _coveredSprite != null ? _coveredSprite : Resources.Load<Sprite>("Gameplay/covered_vehicle");
-    public string MatchInstruction => $"来た{Noun}と同じボタンを押そう";
+    public string MatchInstruction => IsHandSignTheme
+        ? "同じマークを押そう！\nグーが来たらグーを押すよ"
+        : $"来た{Noun}と同じボタンを押そう";
 
     // Resolve from the selected session every time, so Retry/Next/Daily cannot retain a previous theme.
     public static CarVisualDatabase LoadForStage(int stageNumber, GameMode mode = GameMode.Stage)

@@ -3,8 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Keeps the existing Main layout intact while moving its fixed top and bottom
-/// zones clear of device cutouts and gesture areas.
+/// Insets the HUD and input zones while the playfield keeps its full width.
 /// </summary>
 public sealed class MainSafeAreaLayout : MonoBehaviour
 {
@@ -78,11 +77,21 @@ public sealed class MainSafeAreaLayout : MonoBehaviour
         float unitsPerScreenPixel = canvasHeight / Mathf.Max(1, screenSize.y);
         float topInset = Mathf.Max(0f, screenSize.y - safeArea.yMax) * unitsPerScreenPixel;
         float bottomInset = Mathf.Max(0f, safeArea.yMin) * unitsPerScreenPixel;
+        float safeLeft = safeArea.xMin / screenSize.x;
+        float safeRight = safeArea.xMax / screenSize.x;
 
+        SetHorizontalAnchors(_topZone, safeLeft, safeRight);
+        SetHorizontalAnchors(_buttonZone, safeLeft, safeRight);
         _topZone.anchoredPosition = _topZoneBasePosition + Vector2.down * topInset;
         _buttonZone.anchoredPosition = _buttonZoneBasePosition + Vector2.up * bottomInset;
         _lastSafeArea = safeArea;
         _lastScreenSize = screenSize;
+    }
+
+    private static void SetHorizontalAnchors(RectTransform zone, float left, float right)
+    {
+        zone.anchorMin = new Vector2(left, zone.anchorMin.y);
+        zone.anchorMax = new Vector2(right, zone.anchorMax.y);
     }
 
     private void Awake()

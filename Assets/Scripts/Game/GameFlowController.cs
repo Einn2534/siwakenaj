@@ -275,6 +275,7 @@ public class GameFlowController : MonoBehaviour
             yield break;
         }
 
+        ShowFirstHandSignHint();
         if (_hudEffectsController != null)
         {
             yield return _hudEffectsController.PlayReadyCountdown();
@@ -431,7 +432,7 @@ public class GameFlowController : MonoBehaviour
         _gimmickHudController?.UpdateState(_scoreManager.State);
         ResolveStageProgressHudController()?.HighlightGoal();
         _playerAnimationController?.PlayHappy();
-        SoundManager.EnsureInstance().PlayCorrect();
+        SoundManager.EnsureInstance().PlayCorrect(_scoreManager.ComboCount);
         _carSpawner?.DespawnCar(car);
         RefreshRepairAvailability();
         if (!HasReachedTerminalCondition())
@@ -561,10 +562,28 @@ public class GameFlowController : MonoBehaviour
             yield break;
         }
 
+        ShowFirstHandSignHint();
         _carSpawner?.StartSpawning();
         _currentState = GameState.Playing;
         _gimmickHudController?.SetGameplayActive(true);
         _startGameRoutine = null;
+    }
+
+    private void ShowFirstHandSignHint()
+    {
+        int stageNumber = _currentStageDefinition.StageNumber;
+        if (_gimmickHudController == null
+            || SessionState.SelectedGameMode != GameMode.Stage
+            || !_currentStageDefinition.Theme.IsHandSignTheme
+            || SaveService.HasSeenHandSignHint()
+            || SaveService.GetStageCleared(stageNumber)
+            || !_stageDatabase.GetStageDefinition(stageNumber - 1).Theme.IsVehicleTheme)
+        {
+            return;
+        }
+
+        _gimmickHudController.ShowHandSignHint();
+        SaveService.SetHandSignHintSeen();
     }
 
     private bool HasReachedTerminalCondition()

@@ -15,6 +15,7 @@ public sealed partial class GameplayFlowPlayModeTests
     private const float ResultUnlockTimeoutSeconds = 5f;
     private const float TestTimeScale = 20f;
     private const int CampaignStageCount = 30;
+    private const string HandSignHintSeenKey = "HandSignHint_Seen";
 
     private static readonly string[] BasePlayerPrefsKeys =
     {
@@ -28,6 +29,7 @@ public sealed partial class GameplayFlowPlayModeTests
         "ExpressTutorial_Seen",
         "CoveredTutorial_Seen",
         "BrokenTutorial_Seen",
+        HandSignHintSeenKey,
         "SelectedStage",
         "LastStage",
         "LastGameMode",
@@ -100,6 +102,7 @@ public sealed partial class GameplayFlowPlayModeTests
         PlayerPrefs.DeleteKey("Interstitial_LastShownUtcTicks");
         PlayerPrefs.SetInt("Interstitial_CompletedSinceLast", 0);
         PlayerPrefs.DeleteKey("ProgressMigrationVersion");
+        PlayerPrefs.DeleteKey(HandSignHintSeenKey);
         PlayerPrefs.DeleteKey("GimmickHintSeen_Express");
         PlayerPrefs.DeleteKey("GimmickHintSeen_Covered");
         PlayerPrefs.DeleteKey("GimmickHintSeen_Broken");
@@ -255,6 +258,10 @@ public sealed partial class GameplayFlowPlayModeTests
         object gameFlow = FindSceneComponent("GameFlowController");
         yield return WaitUntil(() => GetBool(gameFlow, "IsPlaying"), SceneTimeoutSeconds, "Main did not enter Playing state.");
 
+        object soundManager = GetStaticProperty(RequiredType("SoundManager"), "Instance");
+        var bgmSource = (AudioSource)GetField(soundManager, "_bgmSource");
+        Assert.That(bgmSource.isPlaying, Is.True, "Main should start the gameplay BGM.");
+
         object scoreManager = FindSceneComponent("ScoreManager");
         object carSpawner = FindSceneComponent("CarSpawner");
         object laneInput = FindSceneComponent("LaneInputController");
@@ -271,13 +278,55 @@ public sealed partial class GameplayFlowPlayModeTests
         AssertScore(scoreManager, score: 0, misses: 3);
         object continuePrompt = FindSceneComponent("ContinuePromptController");
         Assert.That(continuePrompt, Is.Not.Null, "The miss limit should open the continue prompt before game over.");
+        Assert.That(bgmSource.isPlaying, Is.True, "The gameplay BGM should continue while the player can still continue.");
         object giveUpButton = GetField(continuePrompt, "_giveUpButton");
         object onClick = GetProperty(giveUpButton, "onClick");
         Invoke(onClick, "Invoke");
+        Assert.That(bgmSource.isPlaying, Is.False, "The gameplay BGM should stop as soon as game over is finalized.");
 
         yield return WaitForScene("Result", SceneTimeoutSeconds);
         AssertStoredResult(isClear: false, expectedScore: 0, expectedMisses: 3);
+        Assert.That(bgmSource.isPlaying, Is.False, "The gameplay BGM should stay stopped on the result screen.");
         yield return RetryFromResult();
+        yield return WaitUntil(() => bgmSource.isPlaying, SceneTimeoutSeconds, "Retry did not restart the gameplay BGM.");
+    }
+
+    [UnityTest]
+    public IEnumerator RepeatedWrongLaneTapsDoNotStackCorrectButtonFeedback()
+    {
+        yield return LoadScene("Main");
+        object flow = FindSceneComponent("GameFlowController");
+        yield return WaitUntil(() => GetBool(flow, "IsPlaying"), SceneTimeoutSeconds, "Main did not enter Playing state.");
+
+        object spawner = FindSceneComponent("CarSpawner");
+        object laneInput = FindSceneComponent("LaneInputController");
+        Invoke(spawner, "StopSpawning");
+        Invoke(spawner, "DespawnAllCars");
+        yield return null;
+
+        var correctButton = (UnityEngine.UI.Button)GetField(laneInput, "_laneBButton");
+        Vector3 baseScale = correctButton.transform.localScale;
+        Color baseColor = correctButton.targetGraphic.color;
+        Assert.That(SpawnFixedCar(spawner, "CompactCar"), Is.Not.Null);
+
+        PointerDown(laneInput, "LightTruck");
+        yield return WaitUntil(() => correctButton.transform.localScale.x > baseScale.x, 1f,
+            "A wrong tap should still highlight the correct button.");
+
+        for (int tap = 0; tap < 8; tap += 1)
+        {
+            yield return new WaitForSecondsRealtime(0.025f);
+            PointerDown(laneInput, "LightTruck");
+            yield return null;
+            yield return null;
+            Assert.That(correctButton.transform.localScale.x, Is.LessThanOrEqualTo(baseScale.x * 1.12f + 0.001f),
+                "A rapid tap should not grow the button beyond the normal highlight size.");
+        }
+
+        yield return new WaitForSecondsRealtime(0.4f);
+        Assert.That(correctButton.transform.localScale, Is.EqualTo(baseScale));
+        Assert.That(correctButton.targetGraphic.color, Is.EqualTo(baseColor));
+        AssertScore(FindSceneComponent("ScoreManager"), score: 0, misses: 1);
     }
 
     [UnityTest]
@@ -411,6 +460,22 @@ public sealed partial class GameplayFlowPlayModeTests
     [Order(5)]
     public IEnumerator TitleCampaignRouteAndChapterTabsUseRealSceneControls()
     {
+        yield return LoadScene("Title");
+        var openFace = FindSceneObject("StageSelectButton").transform.Find("Face").GetComponent<UnityEngine.UI.Image>();
+        Assert.That(openFace.transform.Find("LockChain"), Is.Null);
+        foreach (string modeName in new[] { "DailyButton", "EndlessButton" })
+        {
+            var lockedButton = FindSceneObject(modeName).GetComponent<UnityEngine.UI.Button>();
+            Assert.That(lockedButton.interactable, Is.False);
+            Assert.That(GetButtonText(lockedButton), Does.Contain("おしごと5クリアで解放"));
+            var lockedFace = lockedButton.transform.Find("Face").GetComponent<UnityEngine.UI.Image>();
+            Assert.That(lockedFace.color.r, Is.LessThan(openFace.color.r));
+            var chain = lockedFace.transform.Find("LockChain")?.GetComponent<UnityEngine.UI.RawImage>();
+            Assert.That(chain, Is.Not.Null);
+            Assert.That(chain.texture, Is.Not.Null);
+            Assert.That(chain.raycastTarget, Is.False);
+        }
+
         PlayerPrefs.SetInt("StageClear_5", 1);
         PlayerPrefs.Save();
         yield return LoadScene("Title");
@@ -426,6 +491,9 @@ public sealed partial class GameplayFlowPlayModeTests
         Assert.That(GetButtonText(campaign), Does.Contain("30 STAGES"));
         Assert.That(GetButtonText(daily), Does.Contain("デイリー"));
         Assert.That(GetButtonText(endless), Does.Contain("エンドレス"));
+        Assert.That(daily.interactable && endless.interactable, Is.True);
+        Assert.That(daily.transform.Find("Face/LockChain"), Is.Null);
+        Assert.That(endless.transform.Find("Face/LockChain"), Is.Null);
 
         campaign.onClick.Invoke();
         yield return WaitForScene("StageSelect", SceneTimeoutSeconds);
@@ -434,6 +502,19 @@ public sealed partial class GameplayFlowPlayModeTests
         Assert.That(chapterTabs.GetComponentsInChildren<UnityEngine.UI.Button>(true), Has.Length.EqualTo(6));
 
         object controller = FindSceneComponent("StageSelectController");
+        UnityEngine.UI.Button previous = FindSceneObject("PreviousStageButton").GetComponent<UnityEngine.UI.Button>();
+        UnityEngine.UI.Button next = FindSceneObject("NextStageButton").GetComponent<UnityEngine.UI.Button>();
+        Assert.That(previous.interactable, Is.False);
+        for (int stage = 2; stage <= 6; stage++)
+        {
+            Assert.That(next.interactable, Is.True);
+            next.onClick.Invoke();
+            Assert.That(Invoke(controller, "GetSelectedStageNumber"), Is.EqualTo(stage));
+        }
+        previous.onClick.Invoke();
+        Assert.That(Invoke(controller, "GetSelectedStageNumber"), Is.EqualTo(5));
+        Assert.That(FindSceneObject("SwipeHintText"), Is.Null);
+
         Invoke(controller, "SelectChapter", 3);
         yield return null;
         Assert.That(Invoke(controller, "GetSelectedStageNumber"), Is.EqualTo(11));

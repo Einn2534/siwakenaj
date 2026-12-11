@@ -12,6 +12,9 @@ public class SoundManager : MonoBehaviour
     private const string MissResourcePath = "Audio/Miss";
     private const string ClearResourcePath = "Audio/Clear";
     private const string GameOverResourcePath = "Audio/GameOver";
+    private const float SemitonesPerOctave = 12f;
+    private const float SemitonesPerCorrectPitchStep = 0.5f;
+    private const int MaxCorrectPitchSteps = (int)(SemitonesPerOctave / SemitonesPerCorrectPitchStep);
 
     [SerializeField, FormerlySerializedAs("bgmSource")]
     private AudioSource _bgmSource;
@@ -40,6 +43,7 @@ public class SoundManager : MonoBehaviour
     [SerializeField, FormerlySerializedAs("gameOverClip")]
     private AudioClip _gameOverClip;
 
+    private readonly AudioSource[] _pitchedCorrectSources = new AudioSource[MaxCorrectPitchSteps];
     private bool _isBgmOn = true;
     private bool _isSeOn = true;
     private float _bgmVolume = 1f;
@@ -181,10 +185,19 @@ public class SoundManager : MonoBehaviour
 
     private void ApplySeSettings()
     {
-        if (_seSource != null)
+        ApplySeSettings(_seSource);
+        foreach (AudioSource source in _pitchedCorrectSources)
         {
-            _seSource.mute = !_isSeOn;
-            _seSource.volume = _seVolume;
+            ApplySeSettings(source);
+        }
+    }
+
+    private void ApplySeSettings(AudioSource source)
+    {
+        if (source != null)
+        {
+            source.mute = !_isSeOn;
+            source.volume = _seVolume;
         }
     }
 
@@ -229,9 +242,10 @@ public class SoundManager : MonoBehaviour
         }
     }
 
-    public void PlayCorrect()
+    public void PlayCorrect(int comboCount = 0)
     {
-        PlaySe(_correctClip);
+        int pitchSteps = Mathf.Clamp(comboCount / ScoreState.ComboBonusInterval, 0, MaxCorrectPitchSteps);
+        PlaySe(_correctClip, pitchSteps);
     }
 
     public void PlayMiss()
@@ -246,10 +260,11 @@ public class SoundManager : MonoBehaviour
 
     public void PlayGameOver()
     {
+        StopBgm();
         PlaySe(_gameOverClip);
     }
 
-    private void PlaySe(AudioClip clip)
+    private void PlaySe(AudioClip clip, int pitchSteps = 0)
     {
         if (!_isSeOn || _seSource == null || clip == null)
         {
@@ -257,6 +272,27 @@ public class SoundManager : MonoBehaviour
         }
 
         LoadAudioDataIfNeeded(clip);
-        _seSource.PlayOneShot(clip);
+        AudioSource source = pitchSteps == 0 ? _seSource : GetPitchedCorrectSource(pitchSteps);
+        source.PlayOneShot(clip);
+    }
+
+    private AudioSource GetPitchedCorrectSource(int pitchSteps)
+    {
+        // A fixed source per pitch keeps an earlier bell's tail from changing pitch mid-playback.
+        AudioSource source = _pitchedCorrectSources[pitchSteps - 1];
+        if (source == null)
+        {
+            source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.outputAudioMixerGroup = _seSource.outputAudioMixerGroup;
+            source.ignoreListenerPause = _seSource.ignoreListenerPause;
+            float semitones = pitchSteps * SemitonesPerCorrectPitchStep;
+            source.pitch = _seSource.pitch * Mathf.Pow(2f, semitones / SemitonesPerOctave);
+            ApplySeSettings(source);
+            _pitchedCorrectSources[pitchSteps - 1] = source;
+        }
+
+        return source;
     }
 }

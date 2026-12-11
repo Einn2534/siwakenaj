@@ -14,6 +14,41 @@ public sealed partial class GameplayFlowPlayModeTests
     [UnityTest, Order(31)] public IEnumerator HandsThemeRealFlow() => CheckThemeFlow(4, "じゃんけん");
     [UnityTest, Order(32)] public IEnumerator ClockThemeRealFlow() => CheckThemeFlow(8, "時計");
     [UnityTest, Order(33)] public IEnumerator GreensThemeRealFlow() => CheckThemeFlow(11, "葉野菜");
+
+    [UnityTest]
+    public IEnumerator HandsHintOnlyShowsOnFirstPlayOfTheThemeIntroduction()
+    {
+        yield return LoadScene("StageSelect");
+        PlayerPrefs.DeleteKey(HandSignHintSeenKey);
+        for (int stage = 1; stage <= 3; stage++)
+        {
+            PlayerPrefs.SetInt($"StageClear_{stage}", 1);
+        }
+        Type selection = RequiredType("StageSelectionService");
+        InvokeStatic(selection, "SelectStage", 4);
+        yield return LoadScene("Main");
+
+        const string hint = "同じマークを押そう";
+        GameObject message = FindSceneObject("GimmickMessage");
+        Assert.That(message.activeInHierarchy, Is.True);
+        Assert.That(AllCopy(message), Does.Contain(hint));
+        Assert.That(PlayerPrefs.GetInt(HandSignHintSeenKey), Is.EqualTo(1));
+
+        yield return LoadScene("Main");
+        Assert.That(AllCopy(FindSceneObject("GimmickMessage")), Does.Not.Contain(hint), "Retry should not repeat the hint.");
+
+        PlayerPrefs.DeleteKey(HandSignHintSeenKey);
+        PlayerPrefs.SetInt("StageClear_4", 1);
+        InvokeStatic(selection, "SelectStage", 5);
+        yield return LoadScene("Main");
+        Assert.That(AllCopy(FindSceneObject("GimmickMessage")), Does.Not.Contain(hint), "Later hand-sign stages should not show the hint.");
+        Assert.That(PlayerPrefs.HasKey(HandSignHintSeenKey), Is.False);
+
+        InvokeStatic(selection, "SelectStage", 4);
+        yield return LoadScene("Main");
+        Assert.That(AllCopy(FindSceneObject("GimmickMessage")), Does.Not.Contain(hint), "Existing progress should count as having passed the theme introduction.");
+    }
+
     [UnityTest, Order(36)]
     public IEnumerator FirstGreensStageGuidesNormalAndDamagedVegetables()
     {
@@ -86,13 +121,35 @@ public sealed partial class GameplayFlowPlayModeTests
         Assert.That(Invoke(select, "GetSelectedStageNumber"), Is.EqualTo(stageNumber));
         CaptureTheme($"Stage{stageNumber:00}_Select");
         Invoke(select, "OnHowToOpen");
-        Assert.That(AllCopy(GetField(select, "_howToOverlay") as GameObject), Does.Contain(title));
+        yield return null;
+        GameObject selectGuide = (GameObject)GetField(select, "_howToOverlay");
+        Assert.That(AllCopy(selectGuide), Does.Contain(title));
+        foreach (string stepName in new[] { "Step_01", "Step_02", "Step_03" })
+        {
+            Transform row = selectGuide.transform.Find($"HowToDialogFrame/HowToPanel/Body/{stepName}");
+            Bounds number = RectTransformUtility.CalculateRelativeRectTransformBounds(row, row.Find("Number"));
+            Bounds icon = RectTransformUtility.CalculateRelativeRectTransformBounds(row, row.Find("Icon"));
+            Bounds detail = RectTransformUtility.CalculateRelativeRectTransformBounds(row, row.Find("Detail"));
+            Assert.That(number.max.x, Is.LessThan(icon.min.x), stepName);
+            Assert.That(icon.max.x, Is.LessThan(detail.min.x), stepName);
+        }
+        bool isHands = stageNumber == 4;
+        if (isHands)
+        {
+            Assert.That(AllCopy(selectGuide), Does.Contain("同じマークを押そう").And.Contain("グーが来たらグー"));
+        }
         CaptureTheme($"Stage{stageNumber:00}_SelectGuide");
         Invoke(select, "OnHowToClose");
         // Enter through the real stage selection button handler.
         Invoke(select, "OnPlayPressed");
         yield return WaitForScene("Main", SceneTimeoutSeconds);
         object flow = FindSceneComponent("GameFlowController");
+        if (isHands)
+        {
+            GameObject message = FindSceneObject("GimmickMessage");
+            Assert.That(message.activeInHierarchy, Is.True);
+            Assert.That(AllCopy(message), Does.Contain("同じマークを押そう").And.Contain("グーが来たらグー"));
+        }
         yield return WaitUntil(() => GetBool(flow, "IsPlaying"), SceneTimeoutSeconds, "Theme Main did not start");
         object spawner = FindSceneComponent("CarSpawner");
         object lane = FindSceneComponent("LaneInputController");
@@ -147,6 +204,7 @@ public sealed partial class GameplayFlowPlayModeTests
         string guideCopy = AllCopy(guide);
         foreach (string type in types) Assert.That(guideCopy, Does.Contain((string)Invoke(theme, "GetDisplayName", EnumValue("CarType", type))));
         Assert.That(guideCopy, Does.Contain((string)GetProperty(theme, "RepairAction")));
+        if (isHands) Assert.That(guideCopy, Does.Contain("同じマークを押そう"));
         Assert.That(guideCopy, Does.Contain("FEVER").And.Contain("RUSH"));
         if (stageNumber != 1) Assert.That(guideCopy, Does.Not.Contain("故障車").And.Not.Contain("覆面車"));
         CaptureTheme($"Stage{stageNumber:00}_HowTo");

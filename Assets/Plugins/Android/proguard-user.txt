@@ -1,0 +1,6 @@
+# Unity IAP invokes Google Play Billing APIs and listener callbacks through JNI.
+-keep class com.android.billingclient.api.** { *; }
+
+# The AdMob Unity bridge also contains adapters for the optional Next-Gen SDK.
+# This project resolves the standard Google Mobile Ads Android SDK.
+-dontwarn com.google.android.libraries.ads.mobile.sdk.**

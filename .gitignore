@@ -117,3 +117,5 @@ Assets/_Recovery.meta
 /Deliverables/**/gameplay-frames/
 /Deliverables/**/capture-complete.txt
 !/Deliverables/Release/screenshots/**/*.png
+!/Deliverables/Release/Launch/store/*.png
+!/Deliverables/Release/Launch/video/*.mp4

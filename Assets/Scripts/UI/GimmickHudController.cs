@@ -79,6 +79,11 @@ public sealed class GimmickHudController : MonoBehaviour
         _comboView?.SetState(state);
     }
 
+    public void ShowHandSignHint()
+    {
+        ShowMessage(_theme.MatchInstruction, ComboColor, 3.5f);
+    }
+
     public void ShowModifierHint(CarModifier modifier)
     {
         if (SaveService.HasSeenGimmickHint(modifier))

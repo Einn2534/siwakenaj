@@ -145,12 +145,6 @@ public static class StageSelectSceneLayoutBuilder
             dot.GetComponent<Image>().preserveAspect = true;
         }
 
-        TMP_Text swipeHint = CreateText("SwipeHintText", safeArea, "< スワイプでめくる >", bodyFont, 28f, new Color(1f, 0.97f, 0.92f, 0.48f), TextAlignmentOptions.Center);
-        swipeHint.rectTransform.anchorMin = swipeHint.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        swipeHint.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        swipeHint.rectTransform.anchoredPosition = new Vector2(0f, 335f);
-        swipeHint.rectTransform.sizeDelta = new Vector2(520f, 44f);
-
         Button backButton = CreateButton("BackButton", safeArea, buttonSprite, Cream, new Vector2(273f, 180f), "< もどる", bodyFont, 38f, Ink);
         AnchorBottomHorizontalRange(backButton.transform as RectTransform, 0f, 0.31f, 70f, 0f, 57f);
         AddPanelShadow(backButton.gameObject, new Color(0.169f, 0.145f, 0.188f, 0.55f), new Vector2(0f, -10f));

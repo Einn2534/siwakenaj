@@ -11,7 +11,8 @@ public static class SortingThemeGuide
         foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))
         {
             string parent = text.transform.parent != null ? text.transform.parent.name : "";
-            if (text.name == "VehicleHeading" && !theme.IsVehicleTheme) text.text = $"1. {theme.Noun}と同じボタンを押す";
+            if (text.name == "VehicleHeading" && !theme.IsVehicleTheme)
+                text.text = theme.IsHandSignTheme ? "1. 同じマークを押そう" : $"1. {theme.Noun}と同じボタンを押す";
             if (text.name == "SpecialHeading") text.text = "3. 特殊な目印とボーナス";
             if (text.name == "Label" && TryGetRowType(parent, out CarType type)) text.text = theme.GetDisplayName(type);
             if (text.name == "Title" && parent == "BrokenRule") text.text = theme.BrokenName;

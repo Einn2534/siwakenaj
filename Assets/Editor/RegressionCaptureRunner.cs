@@ -20,7 +20,8 @@ public static class RegressionCaptureRunner
     {
         new("Android_1080x1920", 1080, 1920, new Rect(0f, 0f, 1080f, 1920f)),
         new("iPhone_1170x2532", 1170, 2532, new Rect(0f, 102f, 1170f, 2289f)),
-        new("AndroidTall_1440x3200", 1440, 3200, new Rect(0f, 120f, 1440f, 2960f))
+        new("AndroidTall_1440x3200", 1440, 3200, new Rect(0f, 120f, 1440f, 2960f)),
+        new("AndroidWaterfall_1080x2280", 1080, 2280, new Rect(55f, 0f, 970f, 2280f))
     };
 
     private static readonly List<LayoutCaptureResult> Results = new();
@@ -596,9 +597,12 @@ public static class RegressionCaptureRunner
 
         MainSafeAreaLayout mainLayout = MainSafeAreaLayout.EnsureInstalled(scene);
         mainLayout?.ApplyNow();
+        mainLayout?.GetComponentInChildren<LaneButtonLayoutController>()?.ApplyResponsiveLayout();
 
         StageSelectController stageSelect = UnityEngine.Object.FindFirstObjectByType<StageSelectController>(FindObjectsInactive.Include);
         InvokePrivate(stageSelect, "AlignChapterTabs");
+        ResultController result = UnityEngine.Object.FindFirstObjectByType<ResultController>(FindObjectsInactive.Include);
+        result?.RefreshActionDockLayout();
         Canvas.ForceUpdateCanvases();
     }
 

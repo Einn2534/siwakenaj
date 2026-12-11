@@ -9,6 +9,10 @@ public class TitleController : MonoBehaviour
     private const string StageSelectScene = "StageSelect";
     private const string MainScene = "Main";
     private const string StageDatabaseResourcePath = "StageDatabase";
+    private const string ModeLockTexturePath = "UI/TitleModeLock";
+
+    private static readonly Color LockedModeFaceTint = new(0.78f, 0.76f, 0.70f, 1f);
+    private static readonly Color LockedModeDetailColor = new(0.10f, 0.105f, 0.11f, 1f);
 
     [SerializeField, FormerlySerializedAs("howToPanel")]
     private GameObject _howToPanel;
@@ -127,6 +131,12 @@ public class TitleController : MonoBehaviour
         string lockedDetail = "おしごと5クリアで解放";
         ConfigureModeButton(dailyButton, "デイリー", extendedUnlocked ? "JST / 60 SECONDS" : lockedDetail, extendedUnlocked, OnDailyPressed);
         ConfigureModeButton(endlessButton, "エンドレス", extendedUnlocked ? "BEST CHALLENGE" : lockedDetail, extendedUnlocked, OnEndlessPressed);
+        if (!extendedUnlocked)
+        {
+            Texture2D lockTexture = Resources.Load<Texture2D>(ModeLockTexturePath);
+            ApplyLockedModeVisuals(dailyButton, lockTexture);
+            ApplyLockedModeVisuals(endlessButton, lockTexture);
+        }
     }
 
     private static void ConfigureModeButton(Button button, string title, string detail, bool interactable, UnityEngine.Events.UnityAction action)
@@ -169,6 +179,11 @@ public class TitleController : MonoBehaviour
         if (labels.Length > 1)
         {
             labels[1].text = detail;
+            if (!interactable)
+            {
+                labels[1].color = LockedModeDetailColor;
+            }
+
             labels[1].fontSizeMax = 25f;
             labels[1].fontSizeMin = 18f;
             labels[1].alignment = TextAlignmentOptions.Center;
@@ -184,6 +199,45 @@ public class TitleController : MonoBehaviour
         {
             image.color = interactable ? Color.white : new Color(0.62f, 0.62f, 0.62f, 0.78f);
         }
+    }
+
+    private static void ApplyLockedModeVisuals(Button button, Texture2D lockTexture)
+    {
+        Transform face = button.transform.Find("Face");
+        if (face == null)
+        {
+            return;
+        }
+
+        if (face.TryGetComponent(out UnityEngine.UI.Image faceImage))
+        {
+            faceImage.color *= LockedModeFaceTint;
+        }
+
+        UnityEngine.UI.Image shine = face.Find("TopShine")?.GetComponent<UnityEngine.UI.Image>();
+        if (shine != null)
+        {
+            Color shineColor = shine.color;
+            shineColor.a *= 0.5f;
+            shine.color = shineColor;
+        }
+
+        if (lockTexture == null)
+        {
+            return;
+        }
+
+        GameObject chainObject = new("LockChain", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+        RectTransform chainRect = chainObject.GetComponent<RectTransform>();
+        chainRect.SetParent(face, false);
+        chainRect.anchorMin = new Vector2(0f, 0.5f);
+        chainRect.anchorMax = new Vector2(1f, 0.5f);
+        chainRect.anchoredPosition = new Vector2(0f, -13f);
+        chainRect.sizeDelta = new Vector2(0f, 54f);
+
+        UnityEngine.UI.RawImage chain = chainObject.GetComponent<UnityEngine.UI.RawImage>();
+        chain.texture = lockTexture;
+        chain.raycastTarget = false;
     }
 
     public void OnHowToOpen()

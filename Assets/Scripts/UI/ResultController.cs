@@ -273,6 +273,8 @@ public class ResultController : MonoBehaviour
     private int _resultStageNumber = 1;
     private bool _areResultActionsUnlocked;
     private bool _isNavigating;
+    private UnityEngine.UI.HorizontalLayoutGroup _secondaryActionLayout;
+    private float _preferredActionWidth;
 
     private void Awake()
     {
@@ -287,6 +289,44 @@ public class ResultController : MonoBehaviour
     private void Start()
     {
         ApplyResult();
+    }
+
+    private void LateUpdate()
+    {
+        RefreshActionDockLayout();
+    }
+
+    public void RefreshActionDockLayout()
+    {
+        if (_primaryActionButton == null || _secondaryLeftButton == null || _secondaryRightButton == null)
+        {
+            return;
+        }
+
+        if (_secondaryActionLayout == null)
+        {
+            _secondaryActionLayout = FindComponent<UnityEngine.UI.HorizontalLayoutGroup>("SafeAreaRoot/ActionDock/SecondaryRow");
+            if (_secondaryActionLayout == null)
+            {
+                return;
+            }
+
+            _preferredActionWidth = ((RectTransform)_secondaryActionLayout.transform).rect.width;
+        }
+
+        RectTransform secondaryRow = (RectTransform)_secondaryActionLayout.transform;
+        RectTransform actionDock = (RectTransform)secondaryRow.parent;
+        float width = Mathf.Min(_preferredActionWidth, actionDock.rect.width);
+        if (Mathf.Approximately(secondaryRow.rect.width, width))
+        {
+            return;
+        }
+
+        float secondaryWidth = Mathf.Max(0f, (width - _secondaryActionLayout.padding.horizontal - _secondaryActionLayout.spacing) / 2f);
+        ((RectTransform)_primaryActionButton.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        secondaryRow.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        ((RectTransform)_secondaryLeftButton.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, secondaryWidth);
+        ((RectTransform)_secondaryRightButton.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, secondaryWidth);
     }
 
     private void OnDestroy()

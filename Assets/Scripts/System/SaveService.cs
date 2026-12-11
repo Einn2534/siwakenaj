@@ -13,6 +13,7 @@ public static class SaveService
     private const string ExpressTutorialSeenKey = "ExpressTutorial_Seen";
     private const string CoveredTutorialSeenKey = "CoveredTutorial_Seen";
     private const string BrokenTutorialSeenKey = "BrokenTutorial_Seen";
+    private const string HandSignHintSeenKey = "HandSignHint_Seen";
     private const string SelectedStageKey = "SelectedStage";
     private const string LastStageKey = "LastStage";
     private const string LastGameModeKey = "LastGameMode";
@@ -72,7 +73,7 @@ public static class SaveService
 
     public static bool GetVibrationOn()
     {
-        return GetBool(VibrationOnKey, true);
+        return GetBool(VibrationOnKey, false);
     }
 
     public static void SetVibrationOn(bool isOn)
@@ -184,6 +185,17 @@ public static class SaveService
     {
         return modifier == CarModifier.Normal
             || GetBool(GetGimmickHintSeenKey(modifier), false);
+    }
+
+    public static bool HasSeenHandSignHint()
+    {
+        return GetBool(HandSignHintSeenKey, false);
+    }
+
+    public static void SetHandSignHintSeen()
+    {
+        SetBool(HandSignHintSeenKey, true);
+        Save();
     }
 
     public static bool HasSeenExpressTutorial()

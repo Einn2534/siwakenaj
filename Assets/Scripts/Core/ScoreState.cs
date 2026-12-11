@@ -5,7 +5,7 @@ public class ScoreState
 {
     private const int ScorePerCorrect = 10;
     private const int ScorePerMiss = -5;
-    private const int ComboBonusInterval = 10;
+    internal const int ComboBonusInterval = 10;
 
     private readonly Dictionary<CarType, int> _laneCounts = new();
 

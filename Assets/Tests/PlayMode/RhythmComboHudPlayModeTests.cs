@@ -177,6 +177,52 @@ public sealed partial class GameplayFlowPlayModeTests
         Assert.That(GetProperty(score, "ComboCount"), Is.EqualTo(1));
     }
 
+    [UnityTest]
+    public IEnumerator CorrectSoundKeepsTheOriginalClipAndRaisesPitchEveryTenCombos()
+    {
+        yield return null;
+        object sound = GetStaticProperty(RequiredType("SoundManager"), "Instance");
+        var normalSource = (AudioSource)GetField(sound, "_seSource");
+        var pitchedSources = (AudioSource[])GetField(sound, "_pitchedCorrectSources");
+        AudioSource[] previousSources = pitchedSources.ToArray();
+        bool wasEnabled = (bool)GetField(sound, "_isSeOn");
+        float previousVolume = (float)GetField(sound, "_seVolume");
+        try
+        {
+            Invoke(sound, "SetSeEnabled", true);
+            Assert.That(GetField(sound, "_correctClip"), Is.SameAs(Resources.Load<AudioClip>("Audio/Correct")));
+            Invoke(sound, "PlayCorrect", 9);
+            Assert.That(pitchedSources, Is.EqualTo(previousSources));
+
+            Invoke(sound, "PlayCorrect", 10);
+            Assert.That(pitchedSources[0].pitch, Is.EqualTo(Mathf.Pow(2f, 0.5f / 12f)).Within(.001f));
+            Invoke(sound, "PlayCorrect", 19);
+            Assert.That(pitchedSources[1], Is.SameAs(previousSources[1]));
+            Invoke(sound, "PlayCorrect", 20);
+            Assert.That(pitchedSources[1].pitch, Is.EqualTo(Mathf.Pow(2f, 1f / 12f)).Within(.001f));
+
+            Invoke(sound, "PlayCorrect", 239);
+            Assert.That(pitchedSources[22].pitch, Is.EqualTo(Mathf.Pow(2f, 11.5f / 12f)).Within(.001f));
+            Invoke(sound, "PlayCorrect", 240);
+            AudioSource octaveSource = pitchedSources[23];
+            Assert.That(octaveSource.pitch, Is.EqualTo(2f).Within(.001f));
+            Invoke(sound, "PlayCorrect", 1000);
+            Assert.That(pitchedSources[^1], Is.SameAs(octaveSource));
+
+            Invoke(sound, "PlayCorrect", 1);
+            Assert.That(normalSource.pitch, Is.EqualTo(1f));
+            Invoke(sound, "SetSeVolume", .35f);
+            Assert.That(pitchedSources[0].volume, Is.EqualTo(.35f).Within(.001f));
+            Invoke(sound, "SetSeEnabled", false);
+            Assert.That(pitchedSources[0].mute, Is.True);
+        }
+        finally
+        {
+            Invoke(sound, "SetSeVolume", previousVolume);
+            Invoke(sound, "SetSeEnabled", wasEnabled);
+        }
+    }
+
     private static IEnumerator HitComboCar()
     {
         SpawnFixedCar(FindSceneComponent("CarSpawner"), "CompactCar");

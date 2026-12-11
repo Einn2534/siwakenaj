@@ -15,17 +15,16 @@ public class StageSelectController : MonoBehaviour
     private const string SettingsIconResourcePath = "UI/ui_settings_icon";
     private const string HowToIconResourcePath = "UI/ui_howto_icon";
     private const string ToggleOnResourcePath = "UI/ui_settings_toggle_on";
-    private const string SwipeHintSeenKey = "StageSelect_SwipeHintSeen";
     private const float SettingsPanelWidth = 900f;
     private const float SettingsPanelHeight = 1080f;
     private const float SettingsRowHeight = 204f;
     private const float SettingsSliderHandleWidth = 34f;
     private const float SettingsSliderHandleHeight = 2f;
     private const float HowToPanelWidth = 900f;
-    private const float HowToPanelHeight = 1260f;
-    private const float StageNavButtonWidth = 112f;
-    private const float StageNavButtonHeight = 132f;
-    private const float StageNavButtonInset = 46f;
+    private const float HowToPanelHeight = 1120f;
+    private const float HowToPanelInset = 28f;
+    private const float ChapterTabsMaxWidth = 900f;
+    private const float StageNavigationBottom = 390f;
     private const float StagePageDotWidth = 29f;
     private const float StagePageDotHeight = 25f;
 
@@ -68,6 +67,7 @@ public class StageSelectController : MonoBehaviour
     private StageCardView _stageCardTemplate;
     private GameObject _settingsOverlay;
     private GameObject _howToOverlay;
+    private RectTransform _howToDialogFrame;
     private Button _settingsButton;
     private Button _howToButton;
     private Button _settingsCloseButton;
@@ -77,7 +77,6 @@ public class StageSelectController : MonoBehaviour
     private Button _previousStageButton;
     private Button _nextStageButton;
     private RectTransform _pageDotContainer;
-    private TMP_Text _swipeHintText;
     private readonly List<Image> _pageDots = new();
     private readonly List<Button> _chapterButtons = new();
     private RectTransform _chapterTabs;
@@ -131,13 +130,16 @@ public class StageSelectController : MonoBehaviour
 
     public void OnSelectionChanged(int index)
     {
-        MarkSwipeHintSeen();
         ApplySelectionIndex(index);
     }
 
     private void LateUpdate()
     {
         AlignChapterTabs();
+        if (_howToOverlay != null && _howToOverlay.activeSelf)
+        {
+            FitHowToDialog();
+        }
     }
 
     public void OnPlayPressed()
@@ -195,6 +197,7 @@ public class StageSelectController : MonoBehaviour
         }
         SetPanelActive(_settingsOverlay, false);
         SetPanelActive(_howToOverlay, true);
+        FitHowToDialog();
     }
 
     public void OnHowToClose()
@@ -221,10 +224,15 @@ public class StageSelectController : MonoBehaviour
             return;
         }
 
-        MarkSwipeHintSeen();
-        int previousIndex = Mathf.Max(0, _swipeSnapController.GetCurrentIndex() - 1);
-        _swipeSnapController.JumpToIndex(previousIndex);
-        ApplySelectionIndex(previousIndex);
+        int currentIndex = _swipeSnapController.GetCurrentIndex();
+        if (currentIndex > 0)
+        {
+            _swipeSnapController.JumpToIndex(currentIndex - 1);
+        }
+        else if (_currentChapter > 1)
+        {
+            SelectChapterPage(_currentChapter - 1, int.MaxValue);
+        }
     }
 
     public void OnNextStagePressed()
@@ -234,10 +242,15 @@ public class StageSelectController : MonoBehaviour
             return;
         }
 
-        MarkSwipeHintSeen();
-        int nextIndex = Mathf.Min(Mathf.Max(0, GetSelectableCardCount() - 1), _swipeSnapController.GetCurrentIndex() + 1);
-        _swipeSnapController.JumpToIndex(nextIndex);
-        ApplySelectionIndex(nextIndex);
+        int currentIndex = _swipeSnapController.GetCurrentIndex();
+        if (currentIndex + 1 < GetSelectableCardCount())
+        {
+            _swipeSnapController.JumpToIndex(currentIndex + 1);
+        }
+        else if (_currentChapter < GetChapterCount())
+        {
+            SelectChapter(_currentChapter + 1);
+        }
     }
 
     public int GetSelectedStageNumber()
@@ -294,7 +307,7 @@ public class StageSelectController : MonoBehaviour
         RectTransform tabs = CreateUiObject("ChapterTabs", safeArea);
         _chapterTabs = tabs;
         int chapterCount = GetChapterCount();
-        SetAnchored(tabs, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -248f), new Vector2(900f, 86f));
+        SetAnchored(tabs, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -248f), new Vector2(ChapterTabsMaxWidth, 86f));
         HorizontalLayoutGroup layout = tabs.gameObject.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = chapterCount > 4 ? 8f : 16f;
         layout.childAlignment = TextAnchor.MiddleCenter;
@@ -324,6 +337,12 @@ public class StageSelectController : MonoBehaviour
             return;
         }
 
+        float tabsWidth = Mathf.Min(ChapterTabsMaxWidth, _safeArea.rect.width);
+        if (!Mathf.Approximately(_chapterTabs.rect.width, tabsWidth))
+        {
+            _chapterTabs.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, tabsWidth);
+        }
+
         StageCardView activeCard = null;
         foreach (StageCardView card in _stageCardViews)
         {
@@ -347,10 +366,16 @@ public class StageSelectController : MonoBehaviour
 
     public void SelectChapter(int chapter)
     {
+        SelectChapterPage(chapter, 0);
+    }
+
+    private void SelectChapterPage(int chapter, int pageIndex)
+    {
         _currentChapter = Mathf.Clamp(chapter, 1, GetChapterCount());
         ApplyChapterFilter();
-        _swipeSnapController?.JumpToIndex(0);
-        ApplySelectionIndex(0);
+        int index = Mathf.Clamp(pageIndex, 0, Mathf.Max(0, GetSelectableCardCount() - 1));
+        _swipeSnapController?.JumpToIndex(index);
+        ApplySelectionIndex(index);
     }
 
     private void ApplyChapterFilter()
@@ -476,12 +501,15 @@ public class StageSelectController : MonoBehaviour
         RectTransform overlay = CreatePanel("HowToOverlay", canvasTransform, slicedSprite, ModalScrimColor);
         Stretch(overlay, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
-        RectTransform dialog = CreateModalDialog("HowToPanel", overlay, slicedSprite, new Vector2(HowToPanelWidth, HowToPanelHeight));
+        _howToDialogFrame = CreateUiObject("HowToDialogFrame", overlay);
+        Vector2 dialogSize = new(HowToPanelWidth, HowToPanelHeight);
+        SetAnchored(_howToDialogFrame, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, dialogSize);
+        RectTransform dialog = CreateModalDialog("HowToPanel", _howToDialogFrame, slicedSprite, dialogSize);
         BuildModalHeader(dialog, "HOW TO", slicedSprite, out _howToTopCloseButton);
         _howToTopCloseButton.onClick.AddListener(OnHowToClose);
 
         RectTransform body = CreateUiObject("Body", dialog);
-        Stretch(body, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(58f, 138f), new Vector2(-58f, -164f));
+        Stretch(body, Vector2.zero, Vector2.one, new Vector2(58f, 194f), new Vector2(-58f, -164f));
 
         VerticalLayoutGroup bodyLayout = body.gameObject.AddComponent<VerticalLayoutGroup>();
         bodyLayout.spacing = 18f;
@@ -489,7 +517,7 @@ public class StageSelectController : MonoBehaviour
         bodyLayout.childControlWidth = true;
         bodyLayout.childControlHeight = true;
         bodyLayout.childForceExpandWidth = true;
-        bodyLayout.childForceExpandHeight = false;
+        bodyLayout.childForceExpandHeight = true;
 
         CarVisualDatabase visualDatabase = CarVisualDatabase.LoadDefault();
         CreateHowToStep(body, "01", "COMING CAR", "\u6765\u305f\u8eca\u3068\u540c\u3058\u30dc\u30bf\u30f3\u3092\u62bc\u305d\u3046", BlueAccentColor, GetCarIcon(visualDatabase, CarType.LightTruck), slicedSprite);
@@ -505,47 +533,58 @@ public class StageSelectController : MonoBehaviour
         return overlay;
     }
 
-    private void BuildStageNavigationUi(RectTransform safeArea, Sprite slicedSprite)
+    private void FitHowToDialog()
     {
-        Transform existingDots = safeArea.Find("StagePageDots");
-        if (existingDots != null)
+        if (_howToDialogFrame == null)
         {
-            _pageDotContainer = existingDots as RectTransform;
-            _pageDots.Clear();
-            for (int i = 0; i < existingDots.childCount; i += 1)
-            {
-                Image dot = existingDots.GetChild(i).GetComponent<Image>();
-                if (dot != null)
-                {
-                    _pageDots.Add(dot);
-                }
-            }
-
-            _swipeHintText = safeArea.Find("SwipeHintText")?.GetComponent<TMP_Text>();
-            if (_swipeHintText != null)
-            {
-                _swipeHintText.gameObject.SetActive(PlayerPrefs.GetInt(SwipeHintSeenKey, 0) == 0);
-            }
             return;
         }
 
-        _pageDotContainer = CreateUiObject("StagePageDots", safeArea);
-        SetAnchored(_pageDotContainer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 390f), new Vector2(520f, 36f));
+        Rect bounds = ((RectTransform)_howToDialogFrame.parent).rect;
+        float widthScale = (bounds.width - 2f * HowToPanelInset) / HowToPanelWidth;
+        float heightScale = (bounds.height - 2f * HowToPanelInset) / HowToPanelHeight;
+        _howToDialogFrame.localScale = Vector3.one * Mathf.Clamp01(Mathf.Min(widthScale, heightScale));
+    }
 
-        HorizontalLayoutGroup dotLayout = _pageDotContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
-        dotLayout.childAlignment = TextAnchor.MiddleCenter;
-        dotLayout.childControlWidth = false;
-        dotLayout.childControlHeight = false;
-        dotLayout.childForceExpandWidth = false;
-        dotLayout.childForceExpandHeight = false;
-        dotLayout.spacing = 4f;
+    private void BuildStageNavigationUi(RectTransform safeArea, Sprite slicedSprite)
+    {
+        _pageDotContainer = safeArea.Find("StagePageDots") as RectTransform;
+        if (_pageDotContainer == null)
+        {
+            _pageDotContainer = CreateUiObject("StagePageDots", safeArea);
+            HorizontalLayoutGroup dotLayout = _pageDotContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
+            dotLayout.childAlignment = TextAnchor.MiddleCenter;
+            dotLayout.childControlWidth = false;
+            dotLayout.childControlHeight = false;
+            dotLayout.childForceExpandWidth = false;
+            dotLayout.childForceExpandHeight = false;
+            dotLayout.spacing = 12f;
+        }
+        SetAnchored(_pageDotContainer, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, StageNavigationBottom), new Vector2(260f, 36f));
 
-        _swipeHintText = CreateText("SwipeHintText", safeArea, "< スワイプでめくる >", 32f, 20f, FontStyles.Normal, new Color(1f, 0.969f, 0.918f, 0.5f), TextAlignmentOptions.Center);
-        SetAnchored((RectTransform)_swipeHintText.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0f, 335f), new Vector2(520f, 46f));
-        _swipeHintText.outlineColor = InkColor;
-        _swipeHintText.outlineWidth = 0.045f;
-        _swipeHintText.textWrappingMode = TextWrappingModes.NoWrap;
-        _swipeHintText.gameObject.SetActive(PlayerPrefs.GetInt(SwipeHintSeenKey, 0) == 0);
+        foreach (Transform child in _pageDotContainer)
+        {
+            if (child.TryGetComponent(out Image dot))
+            {
+                _pageDots.Add(dot);
+            }
+        }
+
+        _previousStageButton = CreateStageNavigationButton("PreviousStageButton", "< まえ", -208f, safeArea, slicedSprite);
+        _previousStageButton.onClick.AddListener(OnPreviousStagePressed);
+        _nextStageButton = CreateStageNavigationButton("NextStageButton", "つぎ >", 208f, safeArea, slicedSprite);
+        _nextStageButton.onClick.AddListener(OnNextStagePressed);
+    }
+
+    private static Button CreateStageNavigationButton(string name, string label, float x, RectTransform parent, Sprite sprite)
+    {
+        Vector2 size = new(156f, 86f);
+        Vector2 anchor = new(0.5f, 0f);
+        Button button = CreateButton(name, parent, sprite, size, label, 32f, 24f, FontStyles.Bold, InkColor);
+        SetAnchored((RectTransform)button.transform, anchor, anchor, Vector2.one * 0.5f, new Vector2(x, StageNavigationBottom), size);
+        RectTransform labelRect = button.GetComponentInChildren<TMP_Text>().rectTransform;
+        Stretch(labelRect, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
+        return button;
     }
 
     private void RefreshStageNavigationUi()
@@ -554,8 +593,8 @@ public class StageSelectController : MonoBehaviour
         int currentIndex = _swipeSnapController != null ? _swipeSnapController.GetCurrentIndex() : 0;
         bool hasMultiplePages = pageCount > 1;
 
-        SetStageNavButtonState(_previousStageButton, hasMultiplePages && currentIndex > 0);
-        SetStageNavButtonState(_nextStageButton, hasMultiplePages && currentIndex < pageCount - 1);
+        SetStageNavButtonState(_previousStageButton, pageCount > 0 && (currentIndex > 0 || _currentChapter > 1));
+        SetStageNavButtonState(_nextStageButton, pageCount > 0 && (currentIndex < pageCount - 1 || _currentChapter < GetChapterCount()));
         SetPanelActive(_pageDotContainer != null ? _pageDotContainer.gameObject : null, hasMultiplePages);
 
         EnsurePageDots(pageCount);
@@ -637,16 +676,6 @@ public class StageSelectController : MonoBehaviour
         if (image != null)
         {
             image.color = isInteractable ? StageNavButtonColor : StageNavDisabledColor;
-        }
-    }
-
-    private void MarkSwipeHintSeen()
-    {
-        if (_swipeHintText != null && _swipeHintText.gameObject.activeSelf)
-        {
-            _swipeHintText.gameObject.SetActive(false);
-            PlayerPrefs.SetInt(SwipeHintSeenKey, 1);
-            PlayerPrefs.Save();
         }
     }
 
@@ -1220,18 +1249,19 @@ public class StageSelectController : MonoBehaviour
     {
         RectTransform row = CreatePanel($"Step_{number}", parent, slicedSprite, RowColor);
         LayoutElement layoutElement = row.gameObject.AddComponent<LayoutElement>();
-        layoutElement.preferredHeight = 230f;
+        layoutElement.preferredHeight = 220f;
         layoutElement.flexibleWidth = 1f;
 
         RectTransform accent = CreatePanel("AccentBar", row, slicedSprite, accentColor);
         Stretch(accent, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(12f, 0f));
         accent.GetComponent<Image>().raycastTarget = false;
 
-        TMP_Text numberText = CreateText("Number", row, number, 48f, 32f, FontStyles.Normal, accentColor, TextAlignmentOptions.Center);
-        SetAnchored((RectTransform)numberText.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(84f, 0f), new Vector2(118f, 92f));
+        Vector2 leftCenter = new(0f, 0.5f);
+        TMP_Text numberText = CreateText("Number", row, number, 48f, 32f, FontStyles.Bold, TextColor, TextAlignmentOptions.Center);
+        SetAnchored(numberText.rectTransform, leftCenter, leftCenter, leftCenter, new Vector2(28f, 0f), new Vector2(96f, 92f));
 
         Image iconImage = CreateImage("Icon", row, iconSprite, Color.white, true);
-        SetAnchored(iconImage.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(218f, 0f), new Vector2(126f, 126f));
+        SetAnchored(iconImage.rectTransform, leftCenter, leftCenter, leftCenter, new Vector2(144f, 0f), new Vector2(126f, 126f));
 
         TMP_Text titleText = CreateText("Title", row, title, 38f, 24f, FontStyles.Normal, TextColor, TextAlignmentOptions.Left);
         SetAnchored((RectTransform)titleText.transform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300f, 42f), new Vector2(-330f, 58f));
